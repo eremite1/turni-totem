@@ -1,0 +1,31 @@
+name: Calcola nastri e notturno dai turni
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['calcola_mesi.py', '.github/workflows/calcola-mesi.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  calcola:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests beautifulsoup4
+      - name: Calcola i totali del mese (solo numeri)
+        env:
+          TOTEM_UTENTE: ${{ secrets.TOTEM_UTENTE }}
+          TOTEM_PASSWORD: ${{ secrets.TOTEM_PASSWORD }}
+        run: python calcola_mesi.py
+      - name: Salva il report nel ramo "riepilogo"
+        run: |
+          mkdir -p /tmp/out && cp riepilogo.json /tmp/out/
+          git config user.name "turni-bot"; git config user.email "turni-bot@users.noreply.github.com"
+          git checkout --orphan riepilogo && git rm -rfq . && cp /tmp/out/riepilogo.json .
+          git add riepilogo.json && git commit -qm "Riepilogo mesi" && git push -fq origin riepilogo
