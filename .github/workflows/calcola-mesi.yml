@@ -1,12 +1,19 @@
 name: Calcola nastri e notturno dai turni
 
 on:
+  schedule:
+    # ogni mattina alle 6:07 (7:07 con ora legale), prima del controllo turni delle 9:30
+    - cron: "7 5 * * *"
   workflow_dispatch:
   push:
     paths: ['calcola_mesi.py', '.github/workflows/calcola-mesi.yml']
 
 permissions:
   contents: write
+
+concurrency:
+  group: riepilogo-mesi
+  cancel-in-progress: false
 
 jobs:
   calcola:

@@ -99,6 +99,8 @@ def main():
 
     for g in sorted(set(ordinari) | set(straord)):
         giorno = date.fromisoformat(g)
+        if giorno >= date.today():
+            continue   # conto solo i giorni gia' lavorati (da ieri indietro), non quelli programmati
         m = mese(g)
         tutte = sorted((t(a), t(b)) for a, b in (ordinari.get(g, set()) | straord.get(g, set())))
         # unisco le frazioni che si toccano o si sovrappongono: i minuti si contano una volta sola
