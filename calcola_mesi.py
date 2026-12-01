@@ -32,6 +32,19 @@ def festivo(d):
     return (d.month, d.day) in fissi or d == pasqua(d.year) + timedelta(days=1)
 
 
+def pagati(minuti):
+    """Straordinario pagato: 11-30 min -> 30, 31-60 -> 60, 61-99 -> 90, da 100 in su -> 180."""
+    if minuti < 11:
+        return 0
+    if minuti <= 30:
+        return 30
+    if minuti <= 60:
+        return 60
+    if minuti <= 99:
+        return 90
+    return 180
+
+
 def t(s):
     return datetime.fromisoformat(str(s)[:19])
 
@@ -67,30 +80,51 @@ def main():
         if tot.matricola:
             righe += turni.scarica(tot, "bdrop.aspx?sStatus=6", {"strMatricola": tot.matricola, "dataInizio": di, "dataFine": df}) or []
         d = f + timedelta(days=1)
-    # frazioni uniche per giorno (tolgo eventuali righe doppie)
-    giorni = {}
+    # ORD = turno normale, STR = straordinario (righe a parte: non fanno parte delle frazioni dei nastri)
+    ordinari, straord = {}, {}
     for r in righe:
         if not r.get("ORAINIZIO") or not r.get("ORAFINE"):
             continue
         g = str(r["DATAATTIVITA"])[:10]
-        giorni.setdefault(g, set()).add((str(r["ORAINIZIO"])[:19], str(r["ORAFINE"])[:19]))
+        voce = (str(r["ORAINIZIO"])[:19], str(r["ORAFINE"])[:19])
+        (straord if str(r.get("TIPOQUADRODERIVATO")).upper() == "STR" else ordinari).setdefault(g, set()).add(voce)
     mesi = {}
-    for g, frazioni in sorted(giorni.items()):
+
+    def mese(g):
+        return mesi.setdefault(g[:7], {"nastri30": 0, "nastri32": 0, "nastri45": 0, "notturno_min": 0,
+                                       "giorni_lavorati": 0, "str_feriale_h": 0.0, "str_festivo_h": 0.0,
+                                       "str_feriale_h_per_riga": 0.0, "str_festivo_h_per_riga": 0.0})
+
+    for g in sorted(set(ordinari) | set(straord)):
         giorno = date.fromisoformat(g)
-        m = mesi.setdefault(g[:7], {"nastri30": 0, "nastri32": 0, "nastri45": 0, "notturno_min": 0, "giorni_lavorati": 0})
-        fr = sorted((t(a), t(b)) for a, b in frazioni)
-        m["giorni_lavorati"] += 1
-        for ini, fin in fr:
+        m = mese(g)
+        tutte = sorted((t(a), t(b)) for a, b in (ordinari.get(g, set()) | straord.get(g, set())))
+        # unisco le frazioni che si toccano o si sovrappongono: i minuti si contano una volta sola
+        uniti = []
+        for ini, fin in tutte:
+            if uniti and ini <= uniti[-1][1]:
+                uniti[-1] = (uniti[-1][0], max(uniti[-1][1], fin))
+            else:
+                uniti.append((ini, fin))
+        for ini, fin in uniti:
             m["notturno_min"] += minuti_notturni(ini, fin)
-        for (a1, b1), (a2, b2) in zip(fr, fr[1:]):
-            sosta = (a2 - b1).total_seconds() / 60
-            if sosta >= 60:
-                if festivo(giorno):
-                    m["nastri45"] += 1
-                elif sosta >= 120:
-                    m["nastri32"] += 1
-                else:
-                    m["nastri30"] += 1
+        if g in ordinari:
+            m["giorni_lavorati"] += 1
+            fr = sorted((t(a), t(b)) for a, b in ordinari[g])
+            for (a1, b1), (a2, b2) in zip(fr, fr[1:]):
+                sosta = (a2 - b1).total_seconds() / 60
+                if sosta >= 60:
+                    if festivo(giorno):
+                        m["nastri45"] += 1
+                    elif sosta >= 120:
+                        m["nastri32"] += 1
+                    else:
+                        m["nastri30"] += 1
+        if g in straord:
+            chiave = "str_festivo_h" if festivo(giorno) else "str_feriale_h"
+            minuti = [(t(b) - t(a)).total_seconds() / 60 for a, b in straord[g]]
+            m[chiave] += pagati(sum(minuti)) / 60
+            m[chiave + "_per_riga"] += sum(pagati(x) for x in minuti) / 60
     json.dump({"aggiornato": datetime.now().isoformat(timespec="minutes"), "mesi": mesi},
               open("riepilogo.json", "w"), indent=1)
     print("Fatto: mesi", len(mesi))
