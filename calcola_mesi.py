@@ -126,8 +126,10 @@ def main():
             chiave = "str_festivo_h" if festivo(giorno) else "str_feriale_h"
             # righe di straordinario attaccate l'una all'altra = un solo blocco, pagato una volta
             blocchi = []
+            ord_g = [t(a) for a, _ in ordinari.get(g, set())]
             for ini, fin in sorted((t(a), t(b)) for a, b in straord[g]):
-                if blocchi and ini <= blocchi[-1][1]:
+                # attaccate = nessun turno ordinario in mezzo
+                if blocchi and not any(blocchi[-1][1] <= o < ini for o in ord_g):
                     blocchi[-1][1] = max(blocchi[-1][1], fin)
                 else:
                     blocchi.append([ini, fin])
