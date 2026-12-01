@@ -8,6 +8,8 @@ import json, os, sys
 from datetime import date, datetime, timedelta
 import turni
 
+# sigle che il totem usa per segnare i minuti di straordinario (oltre alle righe di tipo STR)
+SIGLE_STR = {"PTUR", "RLIN", "RVET", "ATUR"}
 DA = date.fromisoformat(os.environ.get("DA", "2026-01-01"))
 
 
@@ -87,13 +89,13 @@ def main():
             continue
         g = str(r["DATAATTIVITA"])[:10]
         voce = (str(r["ORAINIZIO"])[:19], str(r["ORAFINE"])[:19])
-        (straord if str(r.get("TIPOQUADRODERIVATO")).upper() == "STR" else ordinari).setdefault(g, set()).add(voce)
+        extra = str(r.get("TIPOQUADRODERIVATO")).upper() == "STR" or str(r.get("ATTIVITA_EFFETTIVA")).strip().upper() in SIGLE_STR
+        (straord if extra else ordinari).setdefault(g, set()).add(voce)
     mesi = {}
 
     def mese(g):
         return mesi.setdefault(g[:7], {"nastri30": 0, "nastri32": 0, "nastri45": 0, "notturno_min": 0,
-                                       "giorni_lavorati": 0, "str_feriale_h": 0.0, "str_festivo_h": 0.0,
-                                       "str_feriale_h_per_riga": 0.0, "str_festivo_h_per_riga": 0.0})
+                                       "giorni_lavorati": 0, "str_feriale_h": 0.0, "str_festivo_h": 0.0})
 
     for g in sorted(set(ordinari) | set(straord)):
         giorno = date.fromisoformat(g)
@@ -122,9 +124,14 @@ def main():
                         m["nastri30"] += 1
         if g in straord:
             chiave = "str_festivo_h" if festivo(giorno) else "str_feriale_h"
-            minuti = [(t(b) - t(a)).total_seconds() / 60 for a, b in straord[g]]
-            m[chiave] += pagati(sum(minuti)) / 60
-            m[chiave + "_per_riga"] += sum(pagati(x) for x in minuti) / 60
+            # righe di straordinario attaccate l'una all'altra = un solo blocco, pagato una volta
+            blocchi = []
+            for ini, fin in sorted((t(a), t(b)) for a, b in straord[g]):
+                if blocchi and ini <= blocchi[-1][1]:
+                    blocchi[-1][1] = max(blocchi[-1][1], fin)
+                else:
+                    blocchi.append([ini, fin])
+            m[chiave] += sum(pagati((f - i).total_seconds() / 60) for i, f in blocchi) / 60
     json.dump({"aggiornato": datetime.now().isoformat(timespec="minutes"), "mesi": mesi},
               open("riepilogo.json", "w"), indent=1)
     print("Fatto: mesi", len(mesi))
