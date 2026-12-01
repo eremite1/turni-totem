@@ -1,0 +1,31 @@
+name: Diagnosi una tantum
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['diagnosi.py', '.github/workflows/diagnosi.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  calcola:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests beautifulsoup4
+      - name: Calcola i totali del mese (solo numeri)
+        env:
+          TOTEM_UTENTE: ${{ secrets.TOTEM_UTENTE }}
+          TOTEM_PASSWORD: ${{ secrets.TOTEM_PASSWORD }}
+        run: python diagnosi.py
+      - name: Salva il report nel ramo "diagnosi"
+        run: |
+          mkdir -p /tmp/out && cp diagnosi.txt /tmp/out/
+          git config user.name "turni-bot"; git config user.email "turni-bot@users.noreply.github.com"
+          git checkout --orphan diagnosi && git rm -rfq . && cp /tmp/out/diagnosi.txt .
+          git add diagnosi.txt && git commit -qm "Diagnosi" && git push -fq origin diagnosi
