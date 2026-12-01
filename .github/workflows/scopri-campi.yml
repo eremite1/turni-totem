@@ -1,0 +1,31 @@
+name: Scopri i campi del totem (una volta)
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['scopri_campi.py', '.github/workflows/scopri-campi.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  scopri:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests beautifulsoup4
+      - name: Elenca i campi (solo nomi e forme, nessun dato vero)
+        env:
+          TOTEM_UTENTE: ${{ secrets.TOTEM_UTENTE }}
+          TOTEM_PASSWORD: ${{ secrets.TOTEM_PASSWORD }}
+        run: python scopri_campi.py
+      - name: Salva il report nel ramo "campi"
+        run: |
+          mkdir -p /tmp/out && cp campi.txt /tmp/out/
+          git config user.name "turni-bot"; git config user.email "turni-bot@users.noreply.github.com"
+          git checkout --orphan campi && git rm -rfq . && cp /tmp/out/campi.txt .
+          git add campi.txt && git commit -qm "Campi del totem" && git push -fq origin campi
