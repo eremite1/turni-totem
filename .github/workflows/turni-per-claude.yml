@@ -1,0 +1,29 @@
+name: Turni cifrati per Claude
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  scarica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests beautifulsoup4
+      - name: Leggi i turni e cifrali
+        env:
+          TOTEM_UTENTE: ${{ secrets.TOTEM_UTENTE }}
+          TOTEM_PASSWORD: ${{ secrets.TOTEM_PASSWORD }}
+        run: python turni_per_claude.py
+      - name: Salva il file cifrato (ramo turni-claude)
+        run: |
+          mkdir -p /tmp/out && cp turni.bin turni.key /tmp/out/
+          git config user.name "turni-bot"; git config user.email "turni-bot@users.noreply.github.com"
+          git checkout --orphan turni-claude && git rm -rfq . && cp /tmp/out/* .
+          git add turni.bin turni.key && git commit -qm "Turni cifrati" && git push -fq origin turni-claude
