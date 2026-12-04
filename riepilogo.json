@@ -1,0 +1,113 @@
+{
+ "aggiornato": "2026-12-04T05:50",
+ "mesi": {
+  "2026-01": {
+   "nastri30": 5,
+   "nastri32": 3,
+   "nastri45": 0,
+   "notturno_min": 284,
+   "giorni_lavorati": 22,
+   "str_feriale_h": 3.0,
+   "str_festivo_h": 0.0
+  },
+  "2026-02": {
+   "nastri30": 4,
+   "nastri32": 4,
+   "nastri45": 0,
+   "notturno_min": 583,
+   "giorni_lavorati": 22,
+   "str_feriale_h": 6.0,
+   "str_festivo_h": 0.0
+  },
+  "2026-03": {
+   "nastri30": 7,
+   "nastri32": 10,
+   "nastri45": 0,
+   "notturno_min": 820,
+   "giorni_lavorati": 26,
+   "str_feriale_h": 13.0,
+   "str_festivo_h": 0.0
+  },
+  "2026-04": {
+   "nastri30": 9,
+   "nastri32": 8,
+   "nastri45": 2,
+   "notturno_min": 16,
+   "giorni_lavorati": 25,
+   "str_feriale_h": 18.5,
+   "str_festivo_h": 3.0
+  },
+  "2026-05": {
+   "nastri30": 9,
+   "nastri32": 4,
+   "nastri45": 4,
+   "notturno_min": 353,
+   "giorni_lavorati": 26,
+   "str_feriale_h": 5.5,
+   "str_festivo_h": 0.5
+  },
+  "2026-06": {
+   "nastri30": 8,
+   "nastri32": 8,
+   "nastri45": 0,
+   "notturno_min": 200,
+   "giorni_lavorati": 22,
+   "str_feriale_h": 3.0,
+   "str_festivo_h": 3.0
+  },
+  "2026-07": {
+   "nastri30": 3,
+   "nastri32": 6,
+   "nastri45": 1,
+   "notturno_min": 627,
+   "giorni_lavorati": 17,
+   "str_feriale_h": 10.0,
+   "str_festivo_h": 0.0
+  },
+  "2026-08": {
+   "nastri30": 10,
+   "nastri32": 1,
+   "nastri45": 1,
+   "notturno_min": 670,
+   "giorni_lavorati": 26,
+   "str_feriale_h": 27.0,
+   "str_festivo_h": 3.0
+  },
+  "2026-09": {
+   "nastri30": 3,
+   "nastri32": 12,
+   "nastri45": 0,
+   "notturno_min": 149,
+   "giorni_lavorati": 25,
+   "str_feriale_h": 12.5,
+   "str_festivo_h": 0.0
+  },
+  "2026-10": {
+   "nastri30": 8,
+   "nastri32": 3,
+   "nastri45": 1,
+   "notturno_min": 566,
+   "giorni_lavorati": 27,
+   "str_feriale_h": 5.5,
+   "str_festivo_h": 3.0
+  },
+  "2026-11": {
+   "nastri30": 3,
+   "nastri32": 4,
+   "nastri45": 0,
+   "notturno_min": 597,
+   "giorni_lavorati": 25,
+   "str_feriale_h": 1.0,
+   "str_festivo_h": 0.0
+  },
+  "2026-12": {
+   "nastri30": 1,
+   "nastri32": 0,
+   "nastri45": 0,
+   "notturno_min": 27,
+   "giorni_lavorati": 2,
+   "str_feriale_h": 0.0,
+   "str_festivo_h": 0.0
+  }
+ }
+}
