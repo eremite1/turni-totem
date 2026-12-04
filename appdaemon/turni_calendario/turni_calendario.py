@@ -109,7 +109,7 @@ class TurniCalendario(hass.Hass):
                               da=_iso(giorni[0], "00:00"), a=_iso(giorni[-1], "23:59"))
         per_chiave = {e["chiave"]: e for e in presenti if (e.get("chiave") or "").startswith("totem:")}
         vecchi = [e for e in presenti if not (e.get("chiave") or "").startswith("totem:")
-                  and re.match(r"^(🚌|😴|🔄|📌)", e.get("titolo", ""))]
+                  and re.match(r"^(🚌|😴|🔄|📌|🏖)", e.get("titolo", ""))]
 
         crea_n = agg_n = del_n = 0
         cambi = []
