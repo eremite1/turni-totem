@@ -1,0 +1,8 @@
+turni_calendario:
+  module: turni_calendario
+  class: TurniCalendario
+  totem_utente: !secret totem_utente
+  totem_password: !secret totem_password
+  bridge_url: !secret ponte_url
+  bridge_segreto: !secret ponte_segreto
+  prova: true

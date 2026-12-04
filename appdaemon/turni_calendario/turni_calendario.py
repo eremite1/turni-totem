@@ -1,0 +1,195 @@
+"""
+Turni dal totem ATAC -> Google Calendar "orari lavoro" (AppDaemon, mini PC).
+
+- Un evento per OGNI frazione del turno (spezzato o nastro): mai una sola.
+- Legge da 14 giorni fa a 21 giorni avanti: corregge anche i turni passati.
+- Se un turno cambia, aggiorna l'evento e avvisa.
+- Controlla che tra la fine di un turno e l'inizio del successivo passino almeno 9 ore.
+- Ogni evento ha una "chiave" (totem:AAAA-MM-GG:N): cosi' non si creano doppioni.
+
+Segreti (utente/password del totem, indirizzo del ponte Google) arrivano da secrets.yaml.
+"""
+import os
+import re
+import sys
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import appdaemon.plugins.hass.hassapi as hass
+import requests
+
+ROMA = ZoneInfo("Europe/Rome")
+ORE_RIPOSO_MINIME = 9
+GIORNI_INDIETRO = 14
+GIORNI_AVANTI = 21
+CALENDARIO = "orari lavoro"
+
+
+def _min(hhmm):
+    h, m = hhmm.split(":")
+    return int(h) * 60 + int(m)
+
+
+def _iso(giorno, hhmm, giorni_dopo=0):
+    h, m = hhmm.split(":")
+    dt = datetime(giorno.year, giorno.month, giorno.day, int(h), int(m), tzinfo=ROMA)
+    return (dt + timedelta(days=giorni_dopo)).isoformat()
+
+
+class TurniCalendario(hass.Hass):
+    def initialize(self):
+        os.environ["TOTEM_UTENTE"] = str(self.args["totem_utente"])
+        os.environ["TOTEM_PASSWORD"] = str(self.args["totem_password"])
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import turni  # noqa: E402  (legge utente/password dall'ambiente)
+        import turni_casa  # noqa: E402
+        self.turni = turni
+        self.casa = turni_casa
+        self.bridge_url = str(self.args["bridge_url"])
+        self.bridge_segreto = str(self.args["bridge_segreto"])
+        self.prova = bool(self.args.get("prova", True))
+        # ogni 30 minuti dalle 9:30 alle 14:00 (il totem aggiorna in quella fascia) + una volta la sera
+        for ora, minuto in [(9, 30), (10, 0), (10, 30), (11, 0), (11, 30), (12, 0), (12, 30),
+                            (13, 0), (13, 30), (14, 0), (20, 0)]:
+            self.run_daily(self.sincronizza, f"{ora:02d}:{minuto:02d}:00")
+        self.run_in(self.sincronizza, 30)  # primo giro 30 secondi dopo l'avvio
+        self.log(f"Turni calendario pronto (modalita' prova: {self.prova})")
+
+    # ------------------------------------------------------------ ponte Google
+    def ponte(self, **dati):
+        dati["segreto"] = self.bridge_segreto
+        r = requests.post(self.bridge_url, json=dati, timeout=120)
+        r.raise_for_status()
+        j = r.json()
+        if not j.get("ok"):
+            raise RuntimeError(f"ponte: {j.get('errore')}")
+        return j.get("risultato", j)
+
+    # ------------------------------------------------------------ calcolo frazioni
+    def frazioni(self, giorno, voce):
+        """Elenco di (inizio_iso, fine_iso, titolo) per il giorno, una per frazione."""
+        t = self.casa.orari_e_luoghi(voce)
+        linea = t.get("al") or voce.get("testo", "")
+        if "p" in t:
+            pezzi = t["p"]
+        elif t.get("oi") and t.get("of"):
+            pezzi = [[t["oi"], t["of"]]]
+        else:
+            return []
+        out = []
+        n = len(pezzi)
+        for i, (a, b) in enumerate(pezzi):
+            fine_dopo = 1 if _min(b) <= _min(a) else 0
+            titolo = f"🚌 Linea {linea} · {a}–{b}" if linea else f"🚌 Turno · {a}–{b}"
+            if n > 1:
+                titolo += f" ({i + 1}/{n})"
+            out.append((_iso(giorno, a), _iso(giorno, b, fine_dopo), titolo))
+        return out
+
+    # ------------------------------------------------------------ giro principale
+    def sincronizza(self, kwargs=None):
+        try:
+            self._sincronizza()
+        except Exception as e:  # noqa: BLE001
+            self.log(f"Errore nella sincronizzazione: {e}", level="ERROR")
+            self.avvisa("Turni: errore", f"Sincronizzazione non riuscita: {e}")
+
+    def _sincronizza(self):
+        oggi = datetime.now(ROMA).date()
+        giorni = [oggi + timedelta(days=d) for d in range(-GIORNI_INDIETRO, GIORNI_AVANTI + 1)]
+        totem = self.turni.Totem()
+        if not totem.accedi():
+            raise RuntimeError("accesso al totem non riuscito (controlla utente e password)")
+        letti = self.turni.leggi_giorni(totem, giorni)
+        if not letti:
+            raise RuntimeError("il totem non ha restituito turni")
+
+        # eventi gia' presenti nel calendario nel periodo
+        presenti = self.ponte(azione="elenco", calendario=CALENDARIO,
+                              da=_iso(giorni[0], "00:00"), a=_iso(giorni[-1], "23:59"))
+        per_chiave = {e["chiave"]: e for e in presenti if (e.get("chiave") or "").startswith("totem:")}
+        vecchi = [e for e in presenti if not (e.get("chiave") or "").startswith("totem:")
+                  and re.match(r"^(🚌|😴|🔄|📌)", e.get("titolo", ""))]
+
+        crea_n = agg_n = del_n = 0
+        cambi = []
+        desiderate = {}
+        lavorati = []  # (giorno, [(inizio_dt, fine_dt)]) per il controllo delle 9 ore
+
+        for g in giorni:
+            iso = g.isoformat()
+            voce = letti.get(iso)
+            if voce is None:
+                continue
+            fr = self.frazioni(g, voce)
+            if fr:
+                lavorati.append((g, [(datetime.fromisoformat(a), datetime.fromisoformat(b)) for a, b, _ in fr]))
+                for i, (a, b, titolo) in enumerate(fr):
+                    desiderate[f"totem:{iso}:{i}"] = dict(titolo=titolo, inizio=a, fine=b, tuttoGiorno=False, giorno=g)
+            else:
+                testo = (voce.get("testo") or "").strip()
+                if not testo:
+                    continue
+                sigla = testo.upper()
+                titolo = "😴 Riposo" if sigla in ("R", "RIPOSO", "RP") or sigla.startswith("RIP") else f"📌 {testo}"
+                desiderate[f"totem:{iso}:0"] = dict(titolo=titolo, inizio=_iso(g, "00:00"),
+                                                    fine=_iso(g, "00:00", 1), tuttoGiorno=True, giorno=g)
+
+        # controllo riposo minimo tra un turno e il successivo
+        avvisi_riposo = {}
+        lavorati.sort(key=lambda x: x[0])
+        for (g1, f1), (g2, f2) in zip(lavorati, lavorati[1:]):
+            ore = (min(a for a, _ in f2) - max(b for _, b in f1)).total_seconds() / 3600
+            if ore < ORE_RIPOSO_MINIME:
+                avvisi_riposo[g2] = ore
+
+        # confronto e scrittura
+        for chiave, d in desiderate.items():
+            g = d.pop("giorno")
+            if g in avvisi_riposo and not d["tuttoGiorno"] and chiave.endswith(":0"):
+                d["descrizione"] = f"⚠️ Riposo di sole {avvisi_riposo[g]:.1f} ore dal turno precedente (minimo {ORE_RIPOSO_MINIME})"
+            esistente = per_chiave.pop(chiave, None)
+            if esistente is None:
+                crea_n += 1
+                if not self.prova:
+                    self.ponte(azione="crea", calendario=CALENDARIO, chiave=chiave, **d)
+                else:
+                    self.log(f"[prova] creerei: {d['titolo']} {d['inizio']}")
+            else:
+                uguale = (esistente.get("titolo") == d["titolo"]
+                          and esistente.get("tuttoGiorno") == d["tuttoGiorno"]
+                          and (d["tuttoGiorno"] or (esistente.get("inizio", "")[:16] == d["inizio"][:16]
+                                                    and esistente.get("fine", "")[:16] == d["fine"][:16])))
+                if not uguale:
+                    agg_n += 1
+                    if g >= oggi:
+                        cambi.append(f"{g:%d/%m}: {esistente.get('titolo')} → {d['titolo']}")
+                    if not self.prova:
+                        self.ponte(azione="aggiorna", id=esistente["id"], chiave=chiave, **d)
+                    else:
+                        self.log(f"[prova] aggiornerei: {esistente.get('titolo')} -> {d['titolo']}")
+
+        # eventi del totem che non servono piu' (es. una frazione sparita) + vecchi eventi senza chiave
+        for e in list(per_chiave.values()) + vecchi:
+            del_n += 1
+            if not self.prova:
+                self.ponte(azione="elimina", id=e["id"])
+            else:
+                self.log(f"[prova] eliminerei: {e.get('titolo')}")
+
+        self.log(f"Turni: creati {crea_n}, aggiornati {agg_n}, eliminati {del_n}")
+        if cambi:
+            self.avvisa("Turno cambiato", "\n".join(cambi))
+        future = {g: o for g, o in avvisi_riposo.items() if g >= oggi}
+        if future:
+            self.avvisa("⚠️ Riposo sotto le 9 ore",
+                        "\n".join(f"{g:%d/%m}: solo {o:.1f} ore dal turno precedente" for g, o in sorted(future.items())))
+        if self.prova:
+            self.avvisa("Turni: prova completata",
+                        f"Da creare {crea_n}, da aggiornare {agg_n}, da eliminare {del_n}. Nessuna modifica fatta (modalita' prova).")
+
+    def avvisa(self, titolo, testo):
+        try:
+            self.call_service("persistent_notification/create", title=titolo, message=testo)
+        except Exception as e:  # noqa: BLE001
+            self.log(f"notifica non riuscita: {e}", level="WARNING")
