@@ -172,7 +172,7 @@ class TurniCalendario(hass.Hass):
                     if g >= oggi:
                         cambi.append(f"{g:%d/%m}: {esistente.get('titolo')} → {d['titolo']}")
                     if not self.prova:
-                        self.ponte(azione="aggiorna", id=esistente["id"], chiave=chiave, **d)
+                        self.ponte(azione="aggiorna", calendario=CALENDARIO, id=esistente["id"], chiave=chiave, **d)
                     else:
                         self.log(f"[prova] aggiornerei: {esistente.get('titolo')} -> {d['titolo']}")
 
@@ -180,7 +180,7 @@ class TurniCalendario(hass.Hass):
         for e in list(per_chiave.values()) + vecchi:
             del_n += 1
             if not self.prova:
-                self.ponte(azione="elimina", id=e["id"])
+                self.ponte(azione="elimina", calendario=CALENDARIO, id=e["id"])
             else:
                 self.log(f"[prova] eliminerei: {e.get('titolo')}")
 
