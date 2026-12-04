@@ -63,12 +63,12 @@ class TurniCalendario(hass.Hass):
         j = r.json()
         if not j.get("ok"):
             raise RuntimeError(f"ponte: {j.get('errore')}")
-        return j.get("risultato", j)
+        return j.get("dati")
 
     # ------------------------------------------------------------ calcolo frazioni
     def frazioni(self, giorno, voce):
         """Elenco di (inizio_iso, fine_iso, titolo) per il giorno, una per frazione."""
-        t = self.casa.orari_e_luoghi(voce)
+        t = self.casa.orari_e_luoghi(voce.get("dati", {}))
         linea = t.get("al") or voce.get("testo", "")
         if "p" in t:
             pezzi = t["p"]
