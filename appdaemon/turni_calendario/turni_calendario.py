@@ -69,7 +69,7 @@ class TurniCalendario(hass.Hass):
     def frazioni(self, giorno, voce):
         """Elenco di (inizio_iso, fine_iso, titolo) per il giorno, una per frazione."""
         t = self.casa.orari_e_luoghi(voce.get("dati", {}))
-        linea = t.get("al") or voce.get("testo", "")
+        linea = (t.get("al") or "").split("-")[0] or voce.get("testo", "")
         if "p" in t:
             pezzi = t["p"]
         elif t.get("oi") and t.get("of"):
@@ -131,7 +131,14 @@ class TurniCalendario(hass.Hass):
                 if not testo:
                     continue
                 sigla = testo.upper()
-                titolo = "😴 Riposo" if sigla in ("R", "RIPOSO", "RP") or sigla.startswith("RIP") else f"📌 {testo}"
+                if sigla in ("R", "RS", "RP", "RIPOSO") or sigla.startswith("RIP"):
+                    titolo = "😴 Riposo"
+                elif sigla in ("FER", "FERIE"):
+                    titolo = "🏖️ Ferie"
+                elif sigla == "VP":
+                    titolo = "🔄 Variazione pomeriggio (orari da definire)"
+                else:
+                    titolo = f"📌 {testo}"
                 desiderate[f"totem:{iso}:0"] = dict(titolo=titolo, inizio=_iso(g, "00:00"),
                                                     fine=_iso(g, "00:00", 1), tuttoGiorno=True, giorno=g)
 

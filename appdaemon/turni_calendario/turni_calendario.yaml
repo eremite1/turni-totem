@@ -5,4 +5,4 @@ turni_calendario:
   totem_password: !secret totem_password
   bridge_url: !secret ponte_url
   bridge_segreto: !secret ponte_segreto
-  prova: true
+  prova: false
