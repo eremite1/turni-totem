@@ -1,0 +1,10 @@
+riassunti:
+  module: riassunti
+  class: Riassunti
+  bridge_url: !secret ponte_url
+  bridge_segreto: !secret ponte_segreto
+  sensore_sveglia: sensor.motorola_edge_60_next_alarm
+  notifica: notify/mobile_app_motorola_edge_60
+  minuti_dopo_sveglia: 10
+  ora_limite: "09:30"
+  ora_sera: "21:00"
