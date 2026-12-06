@@ -457,7 +457,8 @@ def main():
     ultimi_stati = {}       # ultimo stato visto per giorno (per loggare le transizioni)
     sbiancati = set()       # giorni per cui ho gia' mandato lo sbiancamento
     codice_cambiato = set()  # giorni il cui CODICE turno e' cambiato in questa sessione
-    finestra_veloce = False  # True quando una casella e' "in gestione CPS"
+    finestra_veloce = False  # codice cambiato + in gestione: login/logout martellante
+    in_gestione = False      # in gestione CPS (anche prima del cambio codice)
     finestra_da = None       # quando e' iniziata la finestra "in gestione CPS"
     MAX_FINESTRA = timedelta(minutes=20)  # per quanto rifare login/logout
     while datetime.now(ROMA) < fine:
@@ -530,7 +531,8 @@ def main():
             # CPS" controlla più spesso, e appena diventa "Violazione" avvisa
             # (per ora SENZA annullare, così verifichiamo che riconosca bene).
             stati = leggi_stati(totem, date)
-            finestra_veloce = False
+            finestra_veloce = False   # codice cambiato + in gestione: martella login/logout
+            in_gestione = False       # in gestione CPS (anche prima del cambio): guarda piu' spesso
             if stati is not None:
                 if base_stati is None:
                     base_stati = {iso: {s for _, s in righe} for iso, righe in stati.items()}
@@ -543,8 +545,10 @@ def main():
                     # Login/logout SOLO dopo la notifica di cambio codice, e solo
                     # per quel giorno: parte quando la casella (gia' cambiata) e'
                     # "in gestione CPS". Così non resta ore a lavorare a vuoto.
-                    if "INV BDROP" in ora and iso in codice_cambiato:
-                        finestra_veloce = True
+                    if "INV BDROP" in ora:
+                        in_gestione = True
+                        if iso in codice_cambiato:
+                            finestra_veloce = True
                     # stati per cui il totem accende il pulsante Annulla
                     nuovi = {"Violazione", "Respinta"} & ora - base_stati.get(iso, set())
                     if not nuovi or iso in sbiancati:
@@ -582,7 +586,9 @@ def main():
                     totem.accedi()
                 except Exception:  # noqa: BLE001
                     pass
-        time.sleep(20 if finestra_veloce else INTERVALLO_SECONDI)
+        # ritmo: martellante dopo il cambio codice, medio mentre e' in gestione,
+        # tranquillo nel resto della giornata
+        time.sleep(4 if finestra_veloce else 30 if in_gestione else INTERVALLO_SECONDI)
 
     salva_stato(stato)
     log(f"Fine giornata: {controlli} controlli fatti")
