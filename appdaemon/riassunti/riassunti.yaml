@@ -1,5 +1,5 @@
 riassunti:
-  module: riassunti
+  module: riassunti_casa
   class: Riassunti
   bridge_url: !secret ponte_url
   bridge_segreto: !secret ponte_segreto
