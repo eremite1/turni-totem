@@ -50,10 +50,9 @@ class TurniCalendario(hass.Hass):
         self.bridge_segreto = str(self.args["bridge_segreto"])
         self.prova = bool(self.args.get("prova", True))
         self.file_originali = os.path.join(os.path.dirname(os.path.abspath(__file__)), "turni_originali.json")
-        # ogni 30 minuti dalle 9:30 alle 14:00 (il totem aggiorna in quella fascia) + una volta la sera
-        for ora, minuto in [(9, 30), (10, 0), (10, 30), (11, 0), (11, 30), (12, 0), (12, 30),
-                            (13, 0), (13, 30), (14, 0), (20, 0)]:
-            self.run_daily(self.sincronizza, f"{ora:02d}:{minuto:02d}:00")
+        # ogni ora, 24 ore su 24 (al minuto 05)
+        for ora in range(24):
+            self.run_daily(self.sincronizza, f"{ora:02d}:05:00")
         self.run_in(self.sincronizza, 30)  # primo giro 30 secondi dopo l'avvio
         self.log(f"Turni calendario pronto (modalita' prova: {self.prova})")
 
