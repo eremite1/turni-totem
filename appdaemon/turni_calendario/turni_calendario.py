@@ -9,6 +9,7 @@ Turni dal totem ATAC -> Google Calendar "orari lavoro" (AppDaemon, mini PC).
 
 Segreti (utente/password del totem, indirizzo del ponte Google) arrivano da secrets.yaml.
 """
+import json
 import os
 import re
 import sys
@@ -101,6 +102,16 @@ class TurniCalendario(hass.Hass):
         if not totem.accedi():
             raise RuntimeError("accesso al totem non riuscito (controlla utente e password)")
         letti = self.turni.leggi_giorni(totem, giorni)
+        # DIAGNOSI (solo lettura): cosa dice il totem sui giorni con una richiesta di cambio
+        try:
+            for iso in sorted(letti):
+                v = letti[iso]
+                if iso >= oggi.isoformat() and v.get("colore"):
+                    dati = {k: x for k, x in v.get("dati", {}).items() if not k.startswith("turno.")}
+                    self.log(f"DIAG {iso} testo={v.get('testo')!r} colore={v.get('colore')} "
+                             f"stato={v.get('stato')!r} dati={json.dumps(dati, ensure_ascii=False)[:1800]}")
+        except Exception as e:  # noqa: BLE001
+            self.log(f"DIAG errore: {e}", level="WARNING")
         if not letti:
             raise RuntimeError("il totem non ha restituito turni")
 
