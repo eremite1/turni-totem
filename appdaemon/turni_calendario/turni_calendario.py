@@ -49,6 +49,7 @@ class TurniCalendario(hass.Hass):
         self.bridge_url = str(self.args["bridge_url"])
         self.bridge_segreto = str(self.args["bridge_segreto"])
         self.prova = bool(self.args.get("prova", True))
+        self.file_originali = os.path.join(os.path.dirname(os.path.abspath(__file__)), "turni_originali.json")
         # ogni 30 minuti dalle 9:30 alle 14:00 (il totem aggiorna in quella fascia) + una volta la sera
         for ora, minuto in [(9, 30), (10, 0), (10, 30), (11, 0), (11, 30), (12, 0), (12, 30),
                             (13, 0), (13, 30), (14, 0), (20, 0)]:
@@ -102,18 +103,9 @@ class TurniCalendario(hass.Hass):
         if not totem.accedi():
             raise RuntimeError("accesso al totem non riuscito (controlla utente e password)")
         letti = self.turni.leggi_giorni(totem, giorni)
-        # DIAGNOSI (solo lettura): cosa dice il totem sui giorni con una richiesta di cambio
-        try:
-            for iso in sorted(letti):
-                v = letti[iso]
-                if iso >= oggi.isoformat() and v.get("colore"):
-                    dati = {k: x for k, x in v.get("dati", {}).items() if not k.startswith("turno.")}
-                    self.log(f"DIAG {iso} testo={v.get('testo')!r} colore={v.get('colore')} "
-                             f"stato={v.get('stato')!r} dati={json.dumps(dati, ensure_ascii=False)[:1800]}")
-        except Exception as e:  # noqa: BLE001
-            self.log(f"DIAG errore: {e}", level="WARNING")
         if not letti:
             raise RuntimeError("il totem non ha restituito turni")
+        note_cambio = self._applica_cambi(totem, letti, oggi)
 
         # eventi gia' presenti nel calendario nel periodo
         presenti = self.ponte(azione="elenco", calendario=CALENDARIO,
@@ -166,6 +158,8 @@ class TurniCalendario(hass.Hass):
             g = d.pop("giorno")
             if g in avvisi_riposo and not d["tuttoGiorno"] and chiave.endswith(":0"):
                 d["descrizione"] = f"⚠️ Riposo di sole {avvisi_riposo[g]:.1f} ore dal turno precedente (minimo {ORE_RIPOSO_MINIME})"
+            if g.isoformat() in note_cambio and not d["tuttoGiorno"] and "descrizione" not in d:
+                d["descrizione"] = note_cambio[g.isoformat()]
             esistente = per_chiave.pop(chiave, None)
             if esistente is None:
                 crea_n += 1
@@ -205,6 +199,60 @@ class TurniCalendario(hass.Hass):
         if self.prova:
             self.avvisa("Turni: prova completata",
                         f"Da creare {crea_n}, da aggiornare {agg_n}, da eliminare {del_n}. Nessuna modifica fatta (modalita' prova).")
+
+    def _applica_cambi(self, totem, letti, oggi):
+        """Cambio consensuale gia' CONCORDATO ma non ancora applicato dal totem (il totem aggiorna il
+        turno solo il giorno prima): uso il turno del collega, che e' quello che avro' io.
+        Se il totem ha gia' applicato il cambio (il mio turno e' diverso da quello di prima) non tocco nulla."""
+        note = {}
+        try:
+            try:
+                with open(self.file_originali) as f:
+                    orig = json.load(f)
+            except Exception:  # noqa: BLE001
+                orig = {}
+            mia = str(totem.matricola)
+            for iso in sorted(letti):
+                if iso < oggi.isoformat():
+                    continue
+                v = letti[iso]
+                d = v.get("dati", {})
+                conc = None
+                for i in range(6):
+                    if d.get(f"colore.seq#{i}") == "7" and "concordat" in d.get(f"colore.status#{i}", "").lower():
+                        conc = i
+                        break
+                if conc is None:
+                    orig[iso] = v.get("testo", "")
+                    continue
+                if iso not in orig:
+                    orig[iso] = v.get("testo", "")
+                if v.get("testo", "") != orig[iso]:
+                    continue   # il totem ha gia' applicato il cambio
+                altri = [str(d.get(f"colore.{k}#{conc}", "")) for k in ("matricola", "matricola2")]
+                altri = [m for m in altri if m and m != mia]
+                if not altri:
+                    self.log(f"CAMBIO {iso}: collega non riconosciuto", level="WARNING")
+                    continue
+                collega = altri[0]
+                totem.matricola = collega
+                try:
+                    r = self.turni.leggi_giorni(totem, [date.fromisoformat(iso)])
+                finally:
+                    totem.matricola = mia
+                pv = (r or {}).get(iso)
+                if pv and (pv.get("testo") or "").strip() and pv["testo"] != v.get("testo"):
+                    letti[iso] = dict(v, testo=pv["testo"], dati=pv["dati"])
+                    note[iso] = (f"🔁 Cambio consensuale concordato con la matricola {collega}: "
+                                 f"turno dal totem del collega (il tuo verra' aggiornato il giorno prima)")
+                    self.log(f"CAMBIO {iso}: {v.get('testo')} -> {pv['testo']} (collega {collega})")
+                else:
+                    self.log(f"CAMBIO {iso}: turno del collega {collega} non leggibile dal totem", level="WARNING")
+            with open(self.file_originali, "w") as f:
+                json.dump({k: x for k, x in orig.items() if k >= oggi.isoformat()}, f)
+        except Exception as e:  # noqa: BLE001
+            self.log(f"Cambi consensuali: errore {e}", level="WARNING")
+        return note
 
     def avvisa(self, titolo, testo):
         try:
