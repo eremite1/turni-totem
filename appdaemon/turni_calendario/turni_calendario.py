@@ -222,6 +222,9 @@ class TurniCalendario(hass.Hass):
                         conc = i
                         break
                 if conc is None:
+                    if v.get("colore"):
+                        cd = {k: x for k, x in d.items() if k.startswith("colore.")}
+                        self.log(f"STATO {iso} testo={v.get('testo')!r} stato={v.get('stato')!r} {json.dumps(cd, ensure_ascii=False)}")
                     orig[iso] = v.get("testo", "")
                     continue
                 if iso not in orig:
