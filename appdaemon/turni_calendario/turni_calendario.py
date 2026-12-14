@@ -218,7 +218,9 @@ class TurniCalendario(hass.Hass):
                 d = v.get("dati", {})
                 conc = None
                 for i in range(6):
-                    if d.get(f"colore.seq#{i}") == "7" and "concordat" in d.get(f"colore.status#{i}", "").lower():
+                    st = d.get(f"colore.status#{i}", "").lower()
+                    # "Concordata" -> poi "INV BDROP" (in gestione alla CPS) -> poi accettata: il cambio vale in tutti i casi
+                    if d.get(f"colore.seq#{i}") == "7" and any(x in st for x in ("concordat", "inv bdrop", "accettat")):
                         conc = i
                         break
                 if conc is None:
