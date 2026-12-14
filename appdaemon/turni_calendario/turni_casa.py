@@ -75,14 +75,16 @@ def orari_e_luoghi(dati):
     pezzi = []
     for (fonte, i) in sorted(righe, key=lambda x: (x[0], int(x[1]) if x[1].isdigit() else 0)):
         r = righe[(fonte, i)]
-        oi = of = li = lf = ""
+        oi = of = li = lf = al = ""
         for k, v in r.items():
             if not v or v.lower() in ("none", "null"):
                 continue
             ini = "INI" in k or "PART" in k or "INIZ" in k
             fin = "FIN" in k or "ARRIV" in k
-            if "ALLOC" in k and not out["al"]:
-                out["al"] = v[:20]
+            if "ALLOC" in k:
+                al = v[:20]
+                if not out["al"]:
+                    out["al"] = al
             elif "LUOG" in k and ini:
                 li = v[:20]
             elif "LUOG" in k and fin:
@@ -92,14 +94,17 @@ def orari_e_luoghi(dati):
             elif ("ORA" in k or "ORARIO" in k) and fin and _ora(v):
                 of = _ora(v)
         if oi:
-            pezzi.append({"oi": oi, "of": of, "li": li, "lf": lf})
+            pezzi.append({"oi": oi, "of": of, "li": li, "lf": lf, "al": al})
     if pezzi:
         # stesso pezzo letto da due fonti diverse: lo tengo una volta sola
-        visti, unici = set(), []
+        visti, unici = {}, []
         for p in pezzi:
-            if (p["oi"], p["of"]) not in visti:
-                visti.add((p["oi"], p["of"]))
+            k = (p["oi"], p["of"])
+            if k not in visti:
+                visti[k] = p
                 unici.append(p)
+            elif p["al"] and not visti[k]["al"]:
+                visti[k]["al"] = p["al"]
         unici.sort(key=lambda p: _min(p["oi"]))
         primo = unici[0]
         inizio = _min(primo["oi"])
@@ -117,6 +122,7 @@ def orari_e_luoghi(dati):
             out["lf"] = ultimo["lf"] or out["lf"]
         if len(unici) > 1:
             out["p"] = [[p["oi"], p["of"]] for p in unici]
+            out["pa"] = [p["al"] for p in unici]   # linea-tabella di OGNI pezzo (puo' cambiare da un pezzo all'altro)
     return {k: v for k, v in out.items() if v}
 
 

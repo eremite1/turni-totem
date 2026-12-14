@@ -79,9 +79,11 @@ class TurniCalendario(hass.Hass):
             return []
         out = []
         n = len(pezzi)
+        linee = t.get("pa") or []
         for i, (a, b) in enumerate(pezzi):
             fine_dopo = 1 if _min(b) <= _min(a) else 0
-            titolo = f"🚌 Linea {linea} · {a}–{b}" if linea else f"🚌 Turno · {a}–{b}"
+            lin = ((linee[i] if i < len(linee) else "") or "").split("-")[0] or linea
+            titolo = f"🚌 Linea {lin} · {a}–{b}" if lin else f"🚌 Turno · {a}–{b}"
             if n > 1:
                 titolo += f" ({i + 1}/{n})"
             out.append((_iso(giorno, a), _iso(giorno, b, fine_dopo), titolo))
