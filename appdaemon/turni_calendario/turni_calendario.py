@@ -27,10 +27,28 @@ CALENDARIO = "orari lavoro"
 GIORNI_CONFRONTO_FORZATI = 5   # un turno forzato a mano si confronta col totem solo dopo 5 giorni
 
 
+def _istante(v):
+    """Porta un orario (testo ISO con o senza fuso, 'Z', oppure millisecondi) a 'AAAA-MM-GGTHH:MM' ora di Roma."""
+    if v in (None, ""):
+        return ""
+    try:
+        if isinstance(v, (int, float)) or (isinstance(v, str) and v.isdigit()):
+            n = float(v)
+            dt = datetime.fromtimestamp(n / 1000 if n > 1e11 else n, tz=ROMA)
+        else:
+            dt = datetime.fromisoformat(str(v).replace("Z", "+00:00").replace(" ", "T", 1))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=ROMA)
+            dt = dt.astimezone(ROMA)
+        return dt.strftime("%Y-%m-%dT%H:%M")
+    except Exception:  # noqa: BLE001
+        return str(v)[:16]
+
+
 def _firma(e):
-    """Impronta di un evento: titolo, tutto-il-giorno, inizio e fine (al minuto)."""
+    """Impronta di un evento: titolo, tutto-il-giorno, inizio e fine (al minuto, ora di Roma)."""
     tg = bool(e.get("tuttoGiorno"))
-    return [e.get("titolo", ""), tg, "" if tg else (e.get("inizio") or "")[:16], "" if tg else (e.get("fine") or "")[:16]]
+    return [e.get("titolo", ""), tg, "" if tg else _istante(e.get("inizio")), "" if tg else _istante(e.get("fine"))]
 
 
 def _min(hhmm):
@@ -126,6 +144,7 @@ class TurniCalendario(hass.Hass):
         crea_n = agg_n = del_n = 0
         cambi = []
         disallineati = []
+        diag = nuovi_forzati = 0
         scritto, forzati = self._carica_stato()
         desiderate = {}
         lavorati = []  # (giorno, [(inizio_dt, fine_dt)]) per il controllo delle 9 ore
@@ -187,8 +206,12 @@ class TurniCalendario(hass.Hass):
             # modifica fatta a mano (da Gabriele o da Claude): il calendario non e' piu' come l'ho scritto io
             # e non coincide nemmeno col totem -> turno "forzato", va tenuto cosi'
             if forz is None and chiave in scritto and firma_c != scritto[chiave] and firma_c != firma_t:
-                forz = forzati[chiave] = {"firma": firma_c, "dal": oggi.isoformat(), "avvisato": False}
-                self.log(f"FORZATO {g:%d/%m}: {esistente.get('titolo')} (il totem dice {d['titolo']})")
+                nuovi_forzati += 1
+                if nuovi_forzati > 2:
+                    self.log("Troppe modifiche 'a mano' in un giro: non e' credibile, le ignoro", level="WARNING")
+                else:
+                    forz = forzati[chiave] = {"firma": firma_c, "dal": oggi.isoformat(), "avvisato": False}
+                    self.log(f"FORZATO {g:%d/%m}: {esistente.get('titolo')} (il totem dice {d['titolo']})")
             if forz is not None:
                 if firma_c != forz["firma"]:   # ritoccato di nuovo a mano: riparte il conto dei giorni
                     forz.update(firma=firma_c, dal=oggi.isoformat(), avvisato=False)
@@ -200,10 +223,10 @@ class TurniCalendario(hass.Hass):
                     forz["avvisato"] = True
                     disallineati.append(f"{g:%d/%m}: nel calendario {esistente.get('titolo')}, sul totem {d['titolo']}")
                 continue   # un turno forzato non si sovrascrive mai
-            uguale = (esistente.get("titolo") == d["titolo"]
-                      and bool(esistente.get("tuttoGiorno")) == bool(d["tuttoGiorno"])
-                      and (d["tuttoGiorno"] or (esistente.get("inizio", "")[:16] == d["inizio"][:16]
-                                                and esistente.get("fine", "")[:16] == d["fine"][:16])))
+            uguale = firma_c == firma_t
+            if not uguale and diag < 2:
+                diag += 1
+                self.log(f"DIFFERENZA {chiave}: calendario {firma_c} / totem {firma_t} / grezzo {esistente.get('inizio')!r}")
             if not uguale:
                 agg_n += 1
                 if g >= oggi:
