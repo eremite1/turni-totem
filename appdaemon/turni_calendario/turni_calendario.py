@@ -24,6 +24,13 @@ ORE_RIPOSO_MINIME = 9
 GIORNI_INDIETRO = 14
 GIORNI_AVANTI = 21
 CALENDARIO = "orari lavoro"
+GIORNI_CONFRONTO_FORZATI = 5   # un turno forzato a mano si confronta col totem solo dopo 5 giorni
+
+
+def _firma(e):
+    """Impronta di un evento: titolo, tutto-il-giorno, inizio e fine (al minuto)."""
+    tg = bool(e.get("tuttoGiorno"))
+    return [e.get("titolo", ""), tg, "" if tg else (e.get("inizio") or "")[:16], "" if tg else (e.get("fine") or "")[:16]]
 
 
 def _min(hhmm):
@@ -50,6 +57,7 @@ class TurniCalendario(hass.Hass):
         self.bridge_segreto = str(self.args["bridge_segreto"])
         self.prova = bool(self.args.get("prova", True))
         self.file_originali = os.path.join(os.path.dirname(os.path.abspath(__file__)), "turni_originali.json")
+        self.file_stato = os.path.join(os.path.dirname(os.path.abspath(__file__)), "turni_forzati.json")
         # ogni ora, 24 ore su 24 (al minuto 05)
         for ora in range(24):
             self.run_daily(self.sincronizza, f"{ora:02d}:05:00")
@@ -117,6 +125,8 @@ class TurniCalendario(hass.Hass):
 
         crea_n = agg_n = del_n = 0
         cambi = []
+        disallineati = []
+        scritto, forzati = self._carica_stato()
         desiderate = {}
         lavorati = []  # (giorno, [(inizio_dt, fine_dt)]) per il controllo delle 9 ore
 
@@ -162,37 +172,66 @@ class TurniCalendario(hass.Hass):
             if g.isoformat() in note_cambio and not d["tuttoGiorno"] and "descrizione" not in d:
                 d["descrizione"] = note_cambio[g.isoformat()]
             esistente = per_chiave.pop(chiave, None)
+            firma_t = _firma(d)
             if esistente is None:
                 crea_n += 1
+                forzati.pop(chiave, None)
                 if not self.prova:
                     self.ponte(azione="crea", calendario=CALENDARIO, chiave=chiave, **d)
+                    scritto[chiave] = firma_t
                 else:
                     self.log(f"[prova] creerei: {d['titolo']} {d['inizio']}")
-            else:
-                uguale = (esistente.get("titolo") == d["titolo"]
-                          and esistente.get("tuttoGiorno") == d["tuttoGiorno"]
-                          and (d["tuttoGiorno"] or (esistente.get("inizio", "")[:16] == d["inizio"][:16]
-                                                    and esistente.get("fine", "")[:16] == d["fine"][:16])))
-                if not uguale:
-                    agg_n += 1
-                    if g >= oggi:
-                        cambi.append(f"{g:%d/%m}: {esistente.get('titolo')} → {d['titolo']}")
-                    if not self.prova:
-                        self.ponte(azione="aggiorna", calendario=CALENDARIO, id=esistente["id"], chiave=chiave, **d)
-                    else:
-                        self.log(f"[prova] aggiornerei: {esistente.get('titolo')} -> {d['titolo']}")
+                continue
+            firma_c = _firma(esistente)
+            forz = forzati.get(chiave)
+            # modifica fatta a mano (da Gabriele o da Claude): il calendario non e' piu' come l'ho scritto io
+            # e non coincide nemmeno col totem -> turno "forzato", va tenuto cosi'
+            if forz is None and chiave in scritto and firma_c != scritto[chiave] and firma_c != firma_t:
+                forz = forzati[chiave] = {"firma": firma_c, "dal": oggi.isoformat(), "avvisato": False}
+                self.log(f"FORZATO {g:%d/%m}: {esistente.get('titolo')} (il totem dice {d['titolo']})")
+            if forz is not None:
+                if firma_c != forz["firma"]:   # ritoccato di nuovo a mano: riparte il conto dei giorni
+                    forz.update(firma=firma_c, dal=oggi.isoformat(), avvisato=False)
+                if firma_c == firma_t:         # il totem si e' allineato: non serve piu' proteggerlo
+                    forzati.pop(chiave, None)
+                    scritto[chiave] = firma_t
+                    self.log(f"FORZATO {g:%d/%m}: ora il totem coincide, protezione tolta")
+                elif (oggi - date.fromisoformat(forz["dal"])).days >= GIORNI_CONFRONTO_FORZATI and not forz["avvisato"]:
+                    forz["avvisato"] = True
+                    disallineati.append(f"{g:%d/%m}: nel calendario {esistente.get('titolo')}, sul totem {d['titolo']}")
+                continue   # un turno forzato non si sovrascrive mai
+            uguale = (esistente.get("titolo") == d["titolo"]
+                      and bool(esistente.get("tuttoGiorno")) == bool(d["tuttoGiorno"])
+                      and (d["tuttoGiorno"] or (esistente.get("inizio", "")[:16] == d["inizio"][:16]
+                                                and esistente.get("fine", "")[:16] == d["fine"][:16])))
+            if not uguale:
+                agg_n += 1
+                if g >= oggi:
+                    cambi.append(f"{g:%d/%m}: {esistente.get('titolo')} → {d['titolo']}")
+                if not self.prova:
+                    self.ponte(azione="aggiorna", calendario=CALENDARIO, id=esistente["id"], chiave=chiave, **d)
+                else:
+                    self.log(f"[prova] aggiornerei: {esistente.get('titolo')} -> {d['titolo']}")
+            if not self.prova:
+                scritto[chiave] = firma_t
 
         # eventi del totem che non servono piu' (es. una frazione sparita) + vecchi eventi senza chiave
-        for e in list(per_chiave.values()) + vecchi:
+        # (un evento forzato a mano non si cancella)
+        for e in [x for x in per_chiave.values() if x.get("chiave") not in forzati] + vecchi:
             del_n += 1
             if not self.prova:
                 self.ponte(azione="elimina", calendario=CALENDARIO, id=e["id"])
             else:
                 self.log(f"[prova] eliminerei: {e.get('titolo')}")
 
-        self.log(f"Turni: creati {crea_n}, aggiornati {agg_n}, eliminati {del_n}")
+        self.log(f"Turni: creati {crea_n}, aggiornati {agg_n}, eliminati {del_n}, forzati {len(forzati)}")
+        self._salva_stato(scritto, forzati, oggi)
         if cambi:
             self.avvisa("Turno cambiato", "\n".join(cambi))
+        if disallineati:
+            self.avvisa("⚠️ Turno forzato diverso dal totem",
+                        f"Sono passati {GIORNI_CONFRONTO_FORZATI} giorni e il totem non coincide ancora con quello che hai forzato "
+                        "(il tuo resta nel calendario):\n" + "\n".join(disallineati))
         future = {g: o for g, o in avvisi_riposo.items() if g >= oggi}
         if future:
             self.avvisa("⚠️ Riposo sotto le 9 ore",
@@ -200,6 +239,25 @@ class TurniCalendario(hass.Hass):
         if self.prova:
             self.avvisa("Turni: prova completata",
                         f"Da creare {crea_n}, da aggiornare {agg_n}, da eliminare {del_n}. Nessuna modifica fatta (modalita' prova).")
+
+    def _carica_stato(self):
+        """scritto: cosa ho scritto io per ogni chiave; forzati: turni modificati a mano, da non sovrascrivere."""
+        try:
+            with open(self.file_stato) as f:
+                s = json.load(f)
+            return s.get("scritto", {}), s.get("forzati", {})
+        except Exception:  # noqa: BLE001
+            return {}, {}
+
+    def _salva_stato(self, scritto, forzati, oggi):
+        limite = (oggi - timedelta(days=GIORNI_INDIETRO + 1)).isoformat()
+        tieni = lambda k: k.split(":")[1] >= limite  # noqa: E731  (chiave = totem:AAAA-MM-GG:N)
+        try:
+            with open(self.file_stato, "w") as f:
+                json.dump({"scritto": {k: v for k, v in scritto.items() if tieni(k)},
+                           "forzati": {k: v for k, v in forzati.items() if tieni(k)}}, f, ensure_ascii=False)
+        except Exception as e:  # noqa: BLE001
+            self.log(f"Stato dei turni forzati non salvato: {e}", level="WARNING")
 
     def _applica_cambi(self, totem, letti, oggi):
         """Cambio consensuale gia' CONCORDATO ma non ancora applicato dal totem (il totem aggiorna il
