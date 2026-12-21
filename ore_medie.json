@@ -1,0 +1,69 @@
+{
+ "aggiornato": "2026-12-21T09:34",
+ "da": "2026-06-21",
+ "mesi": {
+  "2026-06": {
+   "giorni": 7,
+   "giorni_2_frazioni_o_piu": 5,
+   "ore_lavorate": 41.88,
+   "ore_impegno": 51.97,
+   "ore_lavorate_con_straord": 42.67,
+   "ore_impegno_con_straord": 52.13
+  },
+  "2026-07": {
+   "giorni": 17,
+   "giorni_2_frazioni_o_piu": 13,
+   "ore_lavorate": 100.12,
+   "ore_impegno": 123.18,
+   "ore_lavorate_con_straord": 105.93,
+   "ore_impegno_con_straord": 129.75
+  },
+  "2026-08": {
+   "giorni": 26,
+   "giorni_2_frazioni_o_piu": 18,
+   "ore_lavorate": 155.25,
+   "ore_impegno": 176.22,
+   "ore_lavorate_con_straord": 178.27,
+   "ore_impegno_con_straord": 203.82
+  },
+  "2026-09": {
+   "giorni": 25,
+   "giorni_2_frazioni_o_piu": 15,
+   "ore_lavorate": 151.08,
+   "ore_impegno": 184.77,
+   "ore_lavorate_con_straord": 158.7,
+   "ore_impegno_con_straord": 189.88
+  },
+  "2026-10": {
+   "giorni": 27,
+   "giorni_2_frazioni_o_piu": 17,
+   "ore_lavorate": 158.87,
+   "ore_impegno": 181.3,
+   "ore_lavorate_con_straord": 165.28,
+   "ore_impegno_con_straord": 186.95
+  },
+  "2026-11": {
+   "giorni": 25,
+   "giorni_2_frazioni_o_piu": 14,
+   "ore_lavorate": 146.82,
+   "ore_impegno": 163.8,
+   "ore_lavorate_con_straord": 147.52,
+   "ore_impegno_con_straord": 164.5
+  },
+  "2026-12": {
+   "giorni": 16,
+   "giorni_2_frazioni_o_piu": 9,
+   "ore_lavorate": 94.33,
+   "ore_impegno": 106.37,
+   "ore_lavorate_con_straord": 97.8,
+   "ore_impegno_con_straord": 110.28
+  }
+ },
+ "totale_giorni": 143,
+ "medie_giornaliere": {
+  "media_lavorate": 5.93,
+  "media_impegno": 6.91,
+  "media_lavorate_con_straord": 6.27,
+  "media_impegno_con_straord": 7.25
+ }
+}
