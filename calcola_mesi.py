@@ -95,7 +95,8 @@ def main():
 
     def mese(g):
         return mesi.setdefault(g[:7], {"nastri30": 0, "nastri32": 0, "nastri45": 0, "notturno_min": 0,
-                                       "giorni_lavorati": 0, "str_feriale_h": 0.0, "str_festivo_h": 0.0})
+                                       "giorni_lavorati": 0, "str_feriale_h": 0.0, "str_festivo_h": 0.0,
+                                       "ore_effettive_min": 0, "ore_impegno_min": 0})
 
     for g in sorted(set(ordinari) | set(straord)):
         giorno = date.fromisoformat(g)
@@ -114,6 +115,10 @@ def main():
             m["notturno_min"] += minuti_notturni(ini, fin)
         if g in ordinari:
             m["giorni_lavorati"] += 1
+            # ore effettive = minuti realmente al lavoro (frazioni + straordinario);
+            # ore di impegno = dall'inizio della prima frazione alla fine dell'ultima (pause comprese)
+            m["ore_effettive_min"] += round(sum((b - a).total_seconds() for a, b in uniti) / 60)
+            m["ore_impegno_min"] += round((uniti[-1][1] - uniti[0][0]).total_seconds() / 60)
             fr = sorted((t(a), t(b)) for a, b in ordinari[g])
             for (a1, b1), (a2, b2) in zip(fr, fr[1:]):
                 sosta = (a2 - b1).total_seconds() / 60
