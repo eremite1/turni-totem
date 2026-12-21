@@ -1,0 +1,40 @@
+name: Ore medie di lavoro dal totem
+
+on:
+  workflow_dispatch:
+    inputs:
+      da:
+        description: "Da quale data (AAAA-MM-GG)"
+        default: "2026-06-21"
+  push:
+    paths: ['ore_medie.py', '.github/workflows/ore-medie.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ore-medie
+  cancel-in-progress: false
+
+jobs:
+  calcola:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests beautifulsoup4
+      - name: Calcola le ore medie (solo numeri)
+        env:
+          TOTEM_UTENTE: ${{ secrets.TOTEM_UTENTE }}
+          TOTEM_PASSWORD: ${{ secrets.TOTEM_PASSWORD }}
+          DA: ${{ inputs.da || '2026-06-21' }}
+        run: python ore_medie.py
+      - name: Salva il risultato nel ramo "ore-medie"
+        run: |
+          mkdir -p /tmp/out && cp ore_medie.json /tmp/out/
+          git config user.name "turni-bot"; git config user.email "turni-bot@users.noreply.github.com"
+          git checkout --orphan ore-medie && git rm -rfq . && cp /tmp/out/ore_medie.json .
+          git add ore_medie.json && git commit -qm "Ore medie" && git push -fq origin ore-medie
