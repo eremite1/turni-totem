@@ -103,8 +103,10 @@ def orari_e_luoghi(dati):
             if k not in visti:
                 visti[k] = p
                 unici.append(p)
-            elif p["al"] and not visti[k]["al"]:
-                visti[k]["al"] = p["al"]
+            else:
+                for c in ("al", "li", "lf"):   # stesso pezzo da due fonti: completo i dati mancanti
+                    if p[c] and not visti[k][c]:
+                        visti[k][c] = p[c]
         unici.sort(key=lambda p: _min(p["oi"]))
         primo = unici[0]
         inizio = _min(primo["oi"])
@@ -123,6 +125,7 @@ def orari_e_luoghi(dati):
         if len(unici) > 1:
             out["p"] = [[p["oi"], p["of"]] for p in unici]
             out["pa"] = [p["al"] for p in unici]   # linea-tabella di OGNI pezzo (puo' cambiare da un pezzo all'altro)
+            out["pl"] = [[p["li"], p["lf"]] for p in unici]   # capolinea di partenza e di arrivo di OGNI pezzo
     return {k: v for k, v in out.items() if v}
 
 

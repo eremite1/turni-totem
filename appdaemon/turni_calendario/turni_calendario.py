@@ -52,6 +52,14 @@ def _firma(e):
     return [e.get("titolo", ""), tg, "" if tg else _istante(e.get("inizio")), "" if tg else _istante(e.get("fine"))]
 
 
+LUOGHI = {"CLO": "Clodio", "RGR": "Grottarossa"}   # sigle dei capolinea del totem
+
+
+def _luogo(v):
+    v = (v or "").strip()
+    return LUOGHI.get(v.upper(), v)
+
+
 def _min(hhmm):
     h, m = hhmm.split(":")
     return int(h) * 60 + int(m)
@@ -111,12 +119,16 @@ class TurniCalendario(hass.Hass):
         out = []
         n = len(pezzi)
         linee = t.get("pa") or []
+        luoghi = t.get("pl") or []
         for i, (a, b) in enumerate(pezzi):
             fine_dopo = 1 if _min(b) <= _min(a) else 0
             alloc = ((linee[i] if i < len(linee) else "") or "").strip() or (t.get("al") or "").strip()
             lin = alloc.split("-")[0] or linea
             sigla = f" ({alloc})" if alloc and alloc != lin else ""
             titolo = f"🚌 Linea {lin}{sigla} · {a}–{b}" if lin else f"🚌 Turno · {a}–{b}"
+            li, lf = (luoghi[i] if i < len(luoghi) else (t.get("li", ""), t.get("lf", ""))) if n > 1 else (t.get("li", ""), t.get("lf", ""))
+            if _luogo(li) or _luogo(lf):
+                titolo += f" · {_luogo(li) or '?'} → {_luogo(lf) or '?'}"
             if n > 1:
                 titolo += f" ({i + 1}/{n})"
             out.append((_iso(giorno, a), _iso(giorno, b, fine_dopo), titolo))
