@@ -1,13 +1,12 @@
-name: Turni per Casa Nerola
+name: Copia cifrata dei turni per la Segretaria
 
-# Manda tutti i turni (anche quelli cambiati) a Home Assistant
-# su un canale ntfy privato. Gira ogni 30 minuti (un cambio con un collega
-# arriva alla casa in circa mezz'ora): ntfy conserva l'ultimo messaggio
-# per 12 ore, cosi' la casa lo trova sempre.
+# Dal 26 dic 2026 i turni per Home Assistant e per il calendario li legge dal totem UN solo
+# programma (AppDaemon sul mini PC, ogni mezz'ora). Questo lavoro NON entra piu' nel totem:
+# prende l'ultimo pacchetto dal canale ntfy della casa e ne fa la copia cifrata per la Segretaria.
 
 on:
   schedule:
-    - cron: "17,47 * * * *"
+    - cron: "20,50 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -31,9 +30,7 @@ jobs:
       - name: Installa librerie
         run: pip install requests beautifulsoup4 cryptography
 
-      - name: Leggi i turni e mandali alla casa
+      - name: Rimanda cifrati alla Segretaria i turni gia' letti dal mini PC (nessun accesso al totem)
         env:
-          TOTEM_UTENTE: ${{ secrets.TOTEM_UTENTE }}
-          TOTEM_PASSWORD: ${{ secrets.TOTEM_PASSWORD }}
           NTFY_TOPIC_CASA: ${{ secrets.NTFY_TOPIC_CASA }}
-        run: python turni_casa.py
+        run: python segretaria_da_ntfy.py
