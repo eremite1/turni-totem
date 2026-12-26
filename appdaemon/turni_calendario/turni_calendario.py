@@ -362,7 +362,8 @@ class TurniCalendario(hass.Hass):
 
     def _manda_casa(self, letti, oggi):
         """Manda a Home Assistant (canale ntfy privato) gli stessi turni appena letti dal totem,
-        e la copia cifrata per la Segretaria. Non deve mai bloccare il calendario."""
+        (la copia cifrata per la Segretaria la fa un lavoro GitHub, partendo da questo stesso pacchetto).
+        Non deve mai bloccare il calendario."""
         try:
             canale = str(self.get_state("input_text.turni_canale") or "").strip()
             if not canale or canale in ("unknown", "unavailable"):
@@ -374,7 +375,6 @@ class TurniCalendario(hass.Hass):
             r = requests.post(f"https://ntfy.sh/{canale}", data=testo.encode("utf-8"),
                               headers={"Title": "casa-turni", "Tags": "house", "Priority": "min"}, timeout=30)
             self.log(f"Turni mandati a Home Assistant: {n} giorni, risposta {r.status_code}")
-            self.casa.manda_segretaria(testo)
         except Exception as e:  # noqa: BLE001
             self.log(f"Invio a Home Assistant non riuscito: {type(e).__name__}: {e}", level="WARNING")
 
