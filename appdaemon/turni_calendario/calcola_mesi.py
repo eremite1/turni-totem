@@ -3,6 +3,7 @@ Regole date dall'utente:
 - nastro 30 = sosta tra due frazioni da 60 a 119 minuti; nastro 32 = sosta da 120 minuti in su;
 - nastro 45 = nastro fatto in una domenica o in un festivo;
 - notturno = minuti lavorati tra le 22:00 e le 04:00.
+Gira dentro il programma dei turni sul mini PC (stesso accesso al totem, una volta al giorno).
 Il repository e' pubblico: nel riepilogo finiscono SOLO i totali del mese (numeri), nessun turno."""
 import json, os, sys
 from datetime import date, datetime, timedelta
@@ -64,13 +65,12 @@ def minuti_notturni(ini, fin):
     return round(tot)
 
 
-def main():
-    tot = turni.Totem()
-    if not tot.accedi():
-        sys.exit("Accesso al totem non riuscito")
+def calcola(tot, oggi=None):
+    """tot = accesso al totem GIA' aperto. Restituisce il riepilogo dei mesi."""
+    oggi = oggi or date.today()
     righe = []
     d = DA
-    fine = date.today() + timedelta(days=21)
+    fine = oggi + timedelta(days=21)
     while d <= fine:
         f = min(fine, d + timedelta(days=30))
         di, df = d.strftime("%Y-%m-%d 00:00:00"), f.strftime("%Y-%m-%d 23:59:59")
@@ -100,7 +100,7 @@ def main():
 
     for g in sorted(set(ordinari) | set(straord)):
         giorno = date.fromisoformat(g)
-        if giorno >= date.today():
+        if giorno >= oggi:
             continue   # conto solo i giorni gia' lavorati (da ieri indietro), non quelli programmati
         m = mese(g)
         tutte = sorted((t(a), t(b)) for a, b in (ordinari.get(g, set()) | straord.get(g, set())))
@@ -141,10 +141,4 @@ def main():
                 else:
                     blocchi.append([ini, fin])
             m[chiave] += sum(pagati((f - i).total_seconds() / 60) for i, f in blocchi) / 60
-    json.dump({"aggiornato": datetime.now().isoformat(timespec="minutes"), "mesi": mesi},
-              open("riepilogo.json", "w"), indent=1)
-    print("Fatto: mesi", len(mesi))
-
-
-if __name__ == "__main__":
-    main()
+    return {"aggiornato": datetime.now().isoformat(timespec="minutes"), "mesi": mesi}

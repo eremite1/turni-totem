@@ -9,11 +9,14 @@ Turni dal totem ATAC -> Google Calendar "orari lavoro" (AppDaemon, mini PC).
 
 Segreti (utente/password del totem, indirizzo del ponte Google) arrivano da secrets.yaml.
 """
+import base64
+import hashlib
 import json
 import os
 import re
 import sys
 import threading
+import zlib
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -92,6 +95,7 @@ class TurniCalendario(hass.Hass):
                 self.run_daily(self.sincronizza, f"{ora:02d}:{minuto}:00")
         self.run_in(self.sincronizza, 30)  # primo giro 30 secondi dopo l'avvio
         # storico dei mesi passati: una volta sola (finche' non esiste storico_fatto.txt)
+        self.file_riepilogo = os.path.join(os.path.dirname(os.path.abspath(__file__)), "riepilogo_fatto.txt")
         self.file_storico = os.path.join(os.path.dirname(os.path.abspath(__file__)), "storico_fatto.txt")
         if not self.prova and not os.path.exists(self.file_storico):
             self.run_in(self.avvia_storico, 240)
@@ -129,9 +133,8 @@ class TurniCalendario(hass.Hass):
             sigla = f" ({alloc})" if alloc and alloc != lin else ""
             titolo = f"🚌 Linea {lin}{sigla} · {a}–{b}" if lin else f"🚌 Turno · {a}–{b}"
             li, lf = (luoghi[i] if i < len(luoghi) else (t.get("li", ""), t.get("lf", ""))) if n > 1 else (t.get("li", ""), t.get("lf", ""))
-            if _luogo(li) and _luogo(li) == _luogo(lf):
-                titolo += f" · {_luogo(li)}"          # parte e arriva nello stesso posto: lo scrivo una volta
-            elif _luogo(li) or _luogo(lf):
+            if _luogo(li) or _luogo(lf):
+                # sempre "montata → smontata", anche se e' lo stesso posto: cosi' si distinguono
                 titolo += f" · {_luogo(li) or '?'} → {_luogo(lf) or '?'}"
             if n > 1:
                 titolo += f" ({i + 1}/{n})"
@@ -229,6 +232,7 @@ class TurniCalendario(hass.Hass):
         if not letti:
             raise RuntimeError("il totem non ha restituito turni")
         self._manda_casa(letti, oggi)   # prima dei cambi consensuali: a Home Assistant va il turno del totem, com'era
+        self._riepilogo(totem, oggi)    # una volta al giorno, con lo STESSO accesso
         note_cambio = self._applica_cambi(totem, letti, oggi)
 
         # eventi gia' presenti nel calendario nel periodo
@@ -377,6 +381,35 @@ class TurniCalendario(hass.Hass):
             self.log(f"Turni mandati a Home Assistant: {n} giorni, risposta {r.status_code}")
         except Exception as e:  # noqa: BLE001
             self.log(f"Invio a Home Assistant non riuscito: {type(e).__name__}: {e}", level="WARNING")
+
+    def _riepilogo(self, totem, oggi):
+        """Una volta al giorno (dopo le 6): nastri, notturno e straordinari del mese, calcolati con lo STESSO
+        accesso gia' aperto. Il risultato (solo numeri, compresso) va a un canale privato; un lavoro GitHub
+        lo pubblica nel ramo "riepilogo". Non deve mai bloccare il calendario."""
+        try:
+            if datetime.now(ROMA).hour < 6:
+                return
+            try:
+                with open(self.file_riepilogo) as f:
+                    if f.read().strip() == oggi.isoformat():
+                        return
+            except OSError:
+                pass
+            canale = str(self.get_state("input_text.turni_canale") or "").strip()
+            if not canale or canale in ("unknown", "unavailable"):
+                return
+            import calcola_mesi  # noqa: E402
+            rie = calcola_mesi.calcola(totem, oggi)
+            testo = base64.b64encode(zlib.compress(json.dumps(rie, separators=(",", ":")).encode())).decode()
+            topic = "riep-" + hashlib.sha256(canale.encode()).hexdigest()[:40]
+            r = requests.post(f"https://ntfy.sh/{topic}", data=testo.encode(),
+                              headers={"Title": "casa-riepilogo", "Priority": "min"}, timeout=30)
+            if r.status_code == 200:
+                with open(self.file_riepilogo, "w") as f:
+                    f.write(oggi.isoformat())
+            self.log(f"Riepilogo nastri/notturno/straordinari: {len(rie['mesi'])} mesi, risposta {r.status_code}")
+        except Exception as e:  # noqa: BLE001
+            self.log(f"Riepilogo non riuscito: {type(e).__name__}: {e}", level="WARNING")
 
     def _carica_stato(self):
         """scritto: cosa ho scritto io per ogni chiave; forzati: turni modificati a mano, da non sovrascrivere."""

@@ -1,12 +1,10 @@
-name: Calcola nastri e notturno dai turni
+name: Pubblica nastri, notturno e straordinari (calcolati dal mini PC)
 
 on:
   schedule:
-    # ogni mattina alle 6:07 (7:07 con ora legale), prima del controllo turni delle 9:30
-    - cron: "7 5 * * *"
+    # ogni mattina: il mini PC ha gia' calcolato (dopo le 6) col suo accesso al totem; qui NON si accede al totem
+    - cron: "50 5 * * *"
   workflow_dispatch:
-  push:
-    paths: ['calcola_mesi.py', '.github/workflows/calcola-mesi.yml']
 
 permissions:
   contents: write
@@ -24,12 +22,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install requests beautifulsoup4
-      - name: Calcola i totali del mese (solo numeri)
+      - run: pip install requests
+      - name: Prendo il riepilogo calcolato dal mini PC (solo numeri)
         env:
-          TOTEM_UTENTE: ${{ secrets.TOTEM_UTENTE }}
-          TOTEM_PASSWORD: ${{ secrets.TOTEM_PASSWORD }}
-        run: python calcola_mesi.py
+          NTFY_TOPIC_CASA: ${{ secrets.NTFY_TOPIC_CASA }}
+        run: python riepilogo_da_ntfy.py
       - name: Salva il report nel ramo "riepilogo"
         run: |
           mkdir -p /tmp/out && cp riepilogo.json /tmp/out/
