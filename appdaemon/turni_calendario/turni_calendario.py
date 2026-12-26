@@ -85,9 +85,11 @@ class TurniCalendario(hass.Hass):
         self.prova = bool(self.args.get("prova", True))
         self.file_originali = os.path.join(os.path.dirname(os.path.abspath(__file__)), "turni_originali.json")
         self.file_stato = os.path.join(os.path.dirname(os.path.abspath(__file__)), "turni_forzati.json")
-        # ogni ora, 24 ore su 24 (al minuto 05)
+        # ogni mezz'ora, 24 ore su 24 (ai minuti 05 e 35): UNA sola lettura del totem
+        # alimenta sia il calendario sia Home Assistant (prima c'erano due accessi separati)
         for ora in range(24):
-            self.run_daily(self.sincronizza, f"{ora:02d}:05:00")
+            for minuto in ("05", "35"):
+                self.run_daily(self.sincronizza, f"{ora:02d}:{minuto}:00")
         self.run_in(self.sincronizza, 30)  # primo giro 30 secondi dopo l'avvio
         # storico dei mesi passati: una volta sola (finche' non esiste storico_fatto.txt)
         self.file_storico = os.path.join(os.path.dirname(os.path.abspath(__file__)), "storico_fatto.txt")
@@ -224,6 +226,7 @@ class TurniCalendario(hass.Hass):
         letti = self.turni.leggi_giorni(totem, giorni)
         if not letti:
             raise RuntimeError("il totem non ha restituito turni")
+        self._manda_casa(letti, oggi)   # prima dei cambi consensuali: a Home Assistant va il turno del totem, com'era
         note_cambio = self._applica_cambi(totem, letti, oggi)
 
         # eventi gia' presenti nel calendario nel periodo
@@ -354,6 +357,24 @@ class TurniCalendario(hass.Hass):
         if self.prova:
             self.avvisa("Turni: prova completata",
                         f"Da creare {crea_n}, da aggiornare {agg_n}, da eliminare {del_n}. Nessuna modifica fatta (modalita' prova).")
+
+    def _manda_casa(self, letti, oggi):
+        """Manda a Home Assistant (canale ntfy privato) gli stessi turni appena letti dal totem,
+        e la copia cifrata per la Segretaria. Non deve mai bloccare il calendario."""
+        try:
+            canale = str(self.get_state("input_text.turni_canale") or "").strip()
+            if not canale or canale in ("unknown", "unavailable"):
+                self.log("Home Assistant: canale dei turni non impostato, non mando nulla", level="WARNING")
+                return
+            da, a = oggi - timedelta(days=1), oggi + timedelta(days=self.casa.GIORNI_AVANTI)
+            parte = {k: v for k, v in letti.items() if da <= date.fromisoformat(k) <= a}
+            testo, n = self.casa.costruisci(parte, oggi)
+            r = requests.post(f"https://ntfy.sh/{canale}", data=testo.encode("utf-8"),
+                              headers={"Title": "casa-turni", "Tags": "house", "Priority": "min"}, timeout=30)
+            self.log(f"Turni mandati a Home Assistant: {n} giorni, risposta {r.status_code}")
+            self.casa.manda_segretaria(testo)
+        except Exception as e:  # noqa: BLE001
+            self.log(f"Invio a Home Assistant non riuscito: {type(e).__name__}: {e}", level="WARNING")
 
     def _carica_stato(self):
         """scritto: cosa ho scritto io per ogni chiave; forzati: turni modificati a mano, da non sovrascrivere."""

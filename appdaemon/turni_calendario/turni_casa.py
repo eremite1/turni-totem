@@ -134,7 +134,7 @@ def costruisci(letti, oggi):
     for iso in sorted(letti):
         c = letti[iso]
         voce = {"t": c.get("testo", ""), "s": c.get("stato", ""), "c": c.get("colore", "")}
-        voce.update(orari_e_luoghi(c.get("dati", {})))
+        voce.update({k: v for k, v in orari_e_luoghi(c.get("dati", {})).items() if k not in ("pa", "pl")})
         if (datetime.fromisoformat(iso).date() - oggi).days in range(GIORNI_DETTAGLIO):
             voce["x"] = dettagli_utili(c.get("dati", {}))
         giorni[iso] = voce
@@ -182,3 +182,25 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# Canale PUBBLICO ma con contenuto CIFRATO: solo l'estensione "Segretaria Turni" sul PC di casa
+# ha la chiave privata per leggerlo (serve per i capolinea di inizio/fine nei cambi turno).
+TOPIC_SEGRETARIA = "segr-turni-casa-nerola-7f3a91"
+
+
+def manda_segretaria(testo):
+    try:
+        import base64, zlib
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import padding
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        pub = serialization.load_pem_public_key(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "chiave_segretaria.pem"), "rb").read())
+        chiave, iv = AESGCM.generate_key(bit_length=256), os.urandom(12)
+        dati = AESGCM(chiave).encrypt(iv, zlib.compress(testo.encode("utf-8"), 9), None)
+        k = pub.encrypt(chiave, padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
+        corpo = json.dumps({"k": base64.b64encode(k).decode(), "iv": base64.b64encode(iv).decode(), "d": base64.b64encode(dati).decode()})
+        r = requests.post(f"https://ntfy.sh/{TOPIC_SEGRETARIA}", data=corpo.encode(), headers={"Priority": "min"}, timeout=30)
+        log(f"Copia cifrata per la Segretaria: risposta {r.status_code}")
+    except Exception as e:  # noqa: BLE001  (non deve mai bloccare l'invio alla casa)
+        log(f"Copia per la Segretaria non riuscita: {type(e).__name__}")
