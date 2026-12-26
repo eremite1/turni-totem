@@ -129,7 +129,9 @@ class TurniCalendario(hass.Hass):
             sigla = f" ({alloc})" if alloc and alloc != lin else ""
             titolo = f"🚌 Linea {lin}{sigla} · {a}–{b}" if lin else f"🚌 Turno · {a}–{b}"
             li, lf = (luoghi[i] if i < len(luoghi) else (t.get("li", ""), t.get("lf", ""))) if n > 1 else (t.get("li", ""), t.get("lf", ""))
-            if _luogo(li) or _luogo(lf):
+            if _luogo(li) and _luogo(li) == _luogo(lf):
+                titolo += f" · {_luogo(li)}"          # parte e arriva nello stesso posto: lo scrivo una volta
+            elif _luogo(li) or _luogo(lf):
                 titolo += f" · {_luogo(li) or '?'} → {_luogo(lf) or '?'}"
             if n > 1:
                 titolo += f" ({i + 1}/{n})"
