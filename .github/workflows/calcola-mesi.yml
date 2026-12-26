@@ -2,8 +2,8 @@ name: Pubblica nastri, notturno e straordinari (calcolati dal mini PC)
 
 on:
   schedule:
-    # ogni mattina: il mini PC ha gia' calcolato (dopo le 6) col suo accesso al totem; qui NON si accede al totem
-    - cron: "50 5 * * *"
+    # ogni mattina: il mini PC ha gia' calcolato (dopo le 10) col suo accesso al totem; qui NON si accede al totem
+    - cron: "50 9 * * *"
   workflow_dispatch:
 
 permissions:

@@ -383,11 +383,11 @@ class TurniCalendario(hass.Hass):
             self.log(f"Invio a Home Assistant non riuscito: {type(e).__name__}: {e}", level="WARNING")
 
     def _riepilogo(self, totem, oggi):
-        """Una volta al giorno (dopo le 6): nastri, notturno e straordinari del mese, calcolati con lo STESSO
+        """Una volta al giorno (dopo le 10): nastri, notturno e straordinari del mese, calcolati con lo STESSO
         accesso gia' aperto. Il risultato (solo numeri, compresso) va a un canale privato; un lavoro GitHub
         lo pubblica nel ramo "riepilogo". Non deve mai bloccare il calendario."""
         try:
-            if datetime.now(ROMA).hour < 6:
+            if datetime.now(ROMA).hour < 10:
                 return
             try:
                 with open(self.file_riepilogo) as f:

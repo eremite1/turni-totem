@@ -1,13 +1,17 @@
-name: Copia cifrata dei turni per la Segretaria
+name: Sentinella del mini PC e riserva dei turni
 
-# Dal 26 dic 2026 i turni per Home Assistant e per il calendario li legge dal totem UN solo
-# programma (AppDaemon sul mini PC, ogni mezz'ora). Questo lavoro NON entra piu' nel totem:
-# prende l'ultimo pacchetto dal canale ntfy della casa e ne fa la copia cifrata per la Segretaria.
+# I turni li legge dal totem UN solo programma: AppDaemon sul mini PC (ogni mezz'ora).
+# Questo lavoro e' la sentinella: se il mini PC e' vivo rimanda solo la copia cifrata alla Segretaria
+# (nessun accesso al totem); se il mini PC e' muto (spento o senza rete) fa lui il lavoro al suo posto.
 
 on:
   schedule:
     - cron: "20,50 * * * *"
   workflow_dispatch:
+    inputs:
+      prova_riserva:
+        description: "si = prova la riserva fingendo il mini PC muto"
+        default: "no"
 
 permissions:
   contents: read
@@ -30,7 +34,11 @@ jobs:
       - name: Installa librerie
         run: pip install requests beautifulsoup4 cryptography
 
-      - name: Rimanda cifrati alla Segretaria i turni gia' letti dal mini PC (nessun accesso al totem)
+      - name: Sentinella (e riserva se il mini PC non risponde)
         env:
           NTFY_TOPIC_CASA: ${{ secrets.NTFY_TOPIC_CASA }}
-        run: python segretaria_da_ntfy.py
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TOTEM_UTENTE: ${{ secrets.TOTEM_UTENTE }}
+          TOTEM_PASSWORD: ${{ secrets.TOTEM_PASSWORD }}
+          FORZA_RISERVA: ${{ inputs.prova_riserva == 'si' && 'si' || '' }}
+        run: python riserva.py
