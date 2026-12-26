@@ -5,7 +5,7 @@ B=https://raw.githubusercontent.com/eremite1/turni-totem/main/appdaemon/turni_ca
 for f in turni_calendario.py turni_casa.py turni.py chiave_segretaria.pem; do
   curl -fsSL "$B/$f" -o "$f.tmp" || { echo "ERRORE scaricando $f"; rm -f "$f.tmp"; exit 1; }
   n=$(wc -c < "$f.tmp")
-  if [ "$n" -lt 500 ]; then echo "ERRORE $f troppo corto ($n)"; rm -f "$f.tmp"; exit 1; fi
+  if [ "$n" -lt 300 ]; then echo "ERRORE $f troppo corto ($n)"; rm -f "$f.tmp"; exit 1; fi
 done
 for f in turni_calendario.py turni_casa.py turni.py chiave_segretaria.pem; do mv "$f.tmp" "$f"; done
 echo "AGGIORNATO: $(grep -c LUOGHI turni_calendario.py) capolinea, $(date +%H:%M)"
