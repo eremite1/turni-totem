@@ -78,7 +78,7 @@ def main():
     print(f"Mini PC MUTO (ultimo pacchetto {eta_min:.0f} minuti fa): lavora la riserva")
     if not PROVA and not (della_riserva and (adesso - della_riserva[-1]["time"]) / 60 < 100):
         avvisa("⚠️ Mini PC non risponde",
-               "Da piu' di un'ora non arrivano turni dal mini PC (spento o senza rete). "
+               "Da piu' di un'ora non arrivano turni dal mini PC (spento, senza rete, oppure il totem non lo fa piu' entrare). "
                "Per ora li legge GitHub (Home Assistant e Segretaria). Il calendario Google resta fermo.")
     import turni  # noqa: E402
     import turni_casa  # noqa: E402
