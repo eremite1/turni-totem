@@ -152,7 +152,7 @@ def giro():
         print("Segretaria non riuscita:", e)
     # 3) riepilogo mensile, una volta al giorno dopo le 10
     try:
-        if datetime.now(ROMA).hour >= 10 and not any(time.time() - m["time"] < 20 * 3600 for m in messaggi(TOPIC_RIEP, "24h")):
+        if datetime.now(ROMA).hour >= 10 and not any(time.time() - m["time"] < 11 * 3600 for m in messaggi(TOPIC_RIEP, "12h")):
             import calcola_mesi  # noqa: E402
             rie = calcola_mesi.calcola(totem, oggi)
             r = requests.post(f"https://ntfy.sh/{TOPIC_RIEP}", data=impacchetta(rie).encode(),
