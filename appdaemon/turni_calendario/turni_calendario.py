@@ -99,6 +99,8 @@ class TurniCalendario(hass.Hass):
         except OSError:
             self.ultimo_id = ""
         self.id_in_corso = ""
+        self.storico_attivo = False
+        self.file_storico2 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "storico2_fatto.txt")
         self.run_every(self.sincronizza, "now+20", 600)
         # storico dei mesi passati: una volta sola (finche' non esiste storico_fatto.txt)
         self.file_riepilogo = os.path.join(os.path.dirname(os.path.abspath(__file__)), "riepilogo_fatto.txt")
@@ -147,77 +149,95 @@ class TurniCalendario(hass.Hass):
         return out
 
     # ------------------------------------------------------------ storico (una volta sola)
-    def avvia_storico(self, kwargs=None):
-        threading.Thread(target=self._storico, daemon=True).start()
-
-    def _storico(self):
-        """Carica sul calendario i turni passati, da luglio 2024 a 15 giorni fa (il resto lo fa il giro normale)."""
+    def _storico_pacchetti(self):
+        """Mesi passati (da luglio 2024) lasciati dal lettore sul canale "sto-...": li scrivo nel calendario.
+        Manca -> creo; c'e' gia' con gli stessi orari ma titolo vecchio (senza capolinea) -> aggiorno il titolo;
+        orari diversi (probabile correzione a mano) -> non tocco."""
+        if self.storico_attivo:
+            return
+        canale = str(self.get_state("input_text.turni_canale") or "").strip()
+        if not canale or canale in ("unknown", "unavailable"):
+            return
+        topic = "sto-" + hashlib.sha256(canale.encode()).hexdigest()[:40]
+        r = requests.get(f"https://ntfy.sh/{topic}/json?poll=1&since=12h", timeout=30)
+        r.raise_for_status()
         try:
-            oggi = datetime.now(ROMA).date()
-            fine_tot = oggi - timedelta(days=GIORNI_INDIETRO + 1)
-            g = date(2024, 7, 1)
-            totem = self.turni.Totem()
-            if not totem.accedi():
-                raise RuntimeError("accesso al totem non riuscito")
-            creati = vuoti = 0
-            while g <= fine_tot:
-                fine = min(date(g.year + (g.month == 12), g.month % 12 + 1, 1) - timedelta(days=1), fine_tot)
-                giorni = [g + timedelta(days=i) for i in range((fine - g).days + 1)]
-                try:
-                    letti = self.turni.leggi_giorni(totem, giorni)
-                    if letti is None:   # sessione scaduta: riaccedo
-                        totem = self.turni.Totem()
-                        totem.accedi()
-                        letti = self.turni.leggi_giorni(totem, giorni)
-                    letti = letti or {}
-                    presenti = self.ponte(azione="elenco", calendario=CALENDARIO,
-                                          da=_iso(giorni[0], "00:00"), a=_iso(giorni[-1], "23:59"))
-                    chiavi = {e.get("chiave") for e in presenti}
-                    n_giorni = sum(1 for v in letti.values() if (v.get("testo") or "").strip())
-                    nuovi = 0
-                    for d in giorni:
-                        v = letti.get(d.isoformat())
-                        if not v:
-                            continue
-                        fr = self.frazioni(d, v)
-                        if fr:
-                            for i, (a, b, t) in enumerate(fr):
-                                k = f"totem:{d.isoformat()}:{i}"
-                                if k not in chiavi:
-                                    self.ponte(azione="crea", calendario=CALENDARIO, chiave=k, titolo=t,
-                                               inizio=a, fine=b, tuttoGiorno=False)
-                                    nuovi += 1
-                        else:
-                            testo = (v.get("testo") or "").strip()
-                            if not testo:
-                                continue
-                            sg = testo.upper()
-                            if sg in ("R", "RS", "RP", "RIPOSO") or sg.startswith("RIP"):
-                                t = "😴 Riposo"
-                            elif sg in ("FER", "FERIE"):
-                                t = "🏖️ Ferie"
-                            elif sg == "VP":
-                                t = "🔄 Variazione pomeriggio (orari da definire)"
-                            else:
-                                t = f"📌 {testo}"
-                            k = f"totem:{d.isoformat()}:0"
-                            if k not in chiavi:
+            with open(self.file_storico2) as f:
+                fatti = set(f.read().split())
+        except OSError:
+            fatti = set()
+        mesi = {}
+        for riga in r.text.splitlines():
+            try:
+                m = json.loads(riga)
+            except ValueError:
+                continue
+            if m.get("event") != "message" or not m.get("message"):
+                continue
+            dati = json.loads(zlib.decompress(base64.b64decode(m["message"])))
+            if dati.get("m") and dati["m"] not in fatti:
+                mesi[dati["m"]] = dati
+        if mesi:
+            self.storico_attivo = True
+            threading.Thread(target=self._scrivi_storico, args=([mesi[k] for k in sorted(mesi)],), daemon=True).start()
+
+    def _scrivi_storico(self, mesi):
+        creati = aggiornati = 0
+        try:
+            for dati in mesi:
+                ym = dati["m"]
+                y, mo = (int(x) for x in ym.split("-"))
+                primo = date(y, mo, 1)
+                ultimo = date(y + (mo == 12), mo % 12 + 1, 1) - timedelta(days=1)
+                presenti = self.ponte(azione="elenco", calendario=CALENDARIO,
+                                      da=_iso(primo, "00:00"), a=_iso(ultimo, "23:59"))
+                per_chiave = {e.get("chiave"): e for e in presenti if (e.get("chiave") or "").startswith("totem:")}
+                nuovi = agg = 0
+                for iso in sorted(dati["g"]):
+                    v = dati["g"][iso]
+                    d = date.fromisoformat(iso)
+                    fr = self.frazioni(d, {"testo": v.get("x", ""), "t": v.get("t", {})})
+                    if fr:
+                        for i, (a, b, t) in enumerate(fr):
+                            k = f"totem:{iso}:{i}"
+                            es = per_chiave.get(k)
+                            if es is None:
                                 self.ponte(azione="crea", calendario=CALENDARIO, chiave=k, titolo=t,
-                                           inizio=_iso(d, "00:00"), fine=_iso(d, "00:00", 1), tuttoGiorno=True)
+                                           inizio=a, fine=b, tuttoGiorno=False)
                                 nuovi += 1
-                    creati += nuovi
-                    if not n_giorni:
-                        vuoti += 1
-                    self.log(f"STORICO {g:%Y-%m}: giorni con turno {n_giorni}, eventi creati {nuovi}")
-                except Exception as e:  # noqa: BLE001
-                    self.log(f"STORICO {g:%Y-%m}: errore {e}", level="WARNING")
-                g = fine + timedelta(days=1)
-            with open(self.file_storico, "w") as f:
-                f.write(f"fatto {datetime.now(ROMA):%Y-%m-%d %H:%M}, eventi creati {creati}, mesi vuoti {vuoti}\n")
-            self.log(f"STORICO finito: eventi creati {creati}, mesi senza turni {vuoti}")
-            self.avvisa("Turni: storico caricato", f"Creati {creati} eventi dei mesi passati (da luglio 2024). Mesi senza dati: {vuoti}.")
+                            elif (not es.get("tuttoGiorno") and es.get("titolo") != t
+                                  and _istante(es.get("inizio")) == _istante(a) and _istante(es.get("fine")) == _istante(b)):
+                                self.ponte(azione="aggiorna", calendario=CALENDARIO, id=es["id"], chiave=k, titolo=t,
+                                           inizio=a, fine=b, tuttoGiorno=False)
+                                agg += 1
+                    else:
+                        testo = (v.get("x") or "").strip()
+                        if not testo:
+                            continue
+                        sg = testo.upper()
+                        if sg in ("R", "RS", "RP", "RIPOSO") or sg.startswith("RIP"):
+                            t = "😴 Riposo"
+                        elif sg in ("FER", "FERIE"):
+                            t = "🏖️ Ferie"
+                        elif sg == "VP":
+                            t = "🔄 Variazione pomeriggio (orari da definire)"
+                        else:
+                            t = f"📌 {testo}"
+                        k = f"totem:{iso}:0"
+                        if k not in per_chiave:
+                            self.ponte(azione="crea", calendario=CALENDARIO, chiave=k, titolo=t,
+                                       inizio=_iso(d, "00:00"), fine=_iso(d, "00:00", 1), tuttoGiorno=True)
+                            nuovi += 1
+                creati += nuovi
+                aggiornati += agg
+                with open(self.file_storico2, "a") as f:
+                    f.write(ym + "\n")
+                self.log(f"STORICO {ym}: creati {nuovi}, titoli aggiornati {agg}")
+            self.avvisa("Turni: storico completato", f"Mesi passati nel calendario: creati {creati} eventi, aggiornati {aggiornati} titoli (capolinea).")
         except Exception as e:  # noqa: BLE001
-            self.log(f"STORICO errore: {e}", level="ERROR")
+            self.log(f"STORICO errore: {type(e).__name__}: {e}", level="ERROR")
+        finally:
+            self.storico_attivo = False
 
     # ------------------------------------------------------------ giro principale
     def sincronizza(self, kwargs=None):
@@ -226,6 +246,10 @@ class TurniCalendario(hass.Hass):
         except Exception as e:  # noqa: BLE001
             self.log(f"Errore nella sincronizzazione: {e}", level="ERROR")
             self.avvisa("Turni: errore", f"Sincronizzazione non riuscita: {e}")
+        try:
+            self._storico_pacchetti()
+        except Exception as e:  # noqa: BLE001
+            self.log(f"Storico: errore {e}", level="WARNING")
 
     def _sincronizza(self):
         oggi = datetime.now(ROMA).date()

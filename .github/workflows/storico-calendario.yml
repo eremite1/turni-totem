@@ -1,0 +1,32 @@
+name: Storico dei turni per il calendario (una volta sola)
+
+# Legge dal totem i mesi da luglio 2024 a 15 giorni fa e li lascia, un messaggio per mese, sul canale privato.
+# Il programma sul mini PC li scrive nel calendario "orari lavoro" (capolinea compresi). Si lancia a mano, una volta.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: storico-calendario
+  cancel-in-progress: false
+
+jobs:
+  storico:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests beautifulsoup4 cryptography
+      - name: Legge i mesi passati dal totem
+        env:
+          NTFY_TOPIC_CASA: ${{ secrets.NTFY_TOPIC_CASA }}
+          TOTEM_UTENTE: ${{ secrets.TOTEM_UTENTE }}
+          TOTEM_PASSWORD: ${{ secrets.TOTEM_PASSWORD }}
+          STORICO: "si"
+        run: python -u lettore.py

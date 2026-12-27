@@ -35,6 +35,7 @@ ROMA = ZoneInfo("Europe/Rome")
 DURATA_MAX_S = int(os.environ.get("DURATA_MAX_MIN", "335")) * 60    # il lavoro GitHub dura al massimo 6 ore
 GIORNI_INDIETRO, GIORNI_AVANTI = 14, 21
 LIMITE_BYTE = 3800
+STORICO = os.environ.get("STORICO", "") == "si"       # una volta sola: tutti i mesi passati da luglio 2024
 UNA_VOLTA = os.environ.get("UNA_VOLTA", "") == "si"   # prova a mano: una sola lettura e basta
 
 
@@ -163,7 +164,43 @@ def giro():
     return True
 
 
+def storico():
+    """Una volta sola: legge dal totem i mesi da luglio 2024 a 15 giorni fa e li lascia, un messaggio per mese,
+    sul canale "sto-...". Il programma sul mini PC li scrive nel calendario (capolinea compresi)."""
+    import turni  # noqa: E402
+    import turni_casa  # noqa: E402
+    from datetime import date
+    topic = _sigla("sto-")
+    oggi = datetime.now(ROMA).date()
+    fine_tot = oggi - timedelta(days=GIORNI_INDIETRO + 1)
+    totem = turni.Totem()
+    if not totem.accedi():
+        sys.exit("Accesso al totem non riuscito")
+    g, mesi = date(2024, 7, 1), 0
+    while g <= fine_tot:
+        fine = min(date(g.year + (g.month == 12), g.month % 12 + 1, 1) - timedelta(days=1), fine_tot)
+        giorni = [g + timedelta(days=i) for i in range((fine - g).days + 1)]
+        letti = turni.leggi_giorni(totem, giorni)
+        if letti is None:   # sessione scaduta: rientro
+            totem = turni.Totem()
+            totem.accedi()
+            letti = turni.leggi_giorni(totem, giorni)
+        letti = letti or {}
+        ym = g.strftime("%Y-%m")
+        pack = {"v": 2, "m": ym, "g": {iso: {"x": v.get("testo", ""), "t": turni_casa.orari_e_luoghi(v.get("dati", {}))}
+                                       for iso, v in letti.items() if (v.get("testo") or "").strip()}}
+        r = requests.post(f"https://ntfy.sh/{topic}", data=impacchetta(pack).encode(),
+                          headers={"Title": f"casa-storico-{ym}", "Priority": "min"}, timeout=30)
+        print(f"Storico {ym}: {len(pack['g'])} giorni con turno, risposta {r.status_code}")
+        mesi += 1
+        g = fine + timedelta(days=1)
+        time.sleep(random.uniform(20, 70))
+    print(f"Storico finito: {mesi} mesi")
+
+
 def main():
+    if STORICO:
+        return storico()
     if not CANALE:
         sys.exit("Secret NTFY_TOPIC_CASA non impostato")
     inizio = time.time()
