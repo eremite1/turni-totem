@@ -1,0 +1,45 @@
+name: Lettore unico del totem (intervalli irregolari)
+
+# E' l'UNICO sistema che entra nel totem per copiare i turni (oltre al "Controllo turni totem" del mattino).
+# Un lavoro dura quasi 6 ore e legge il totem a distanze casuali; un nuovo lavoro viene messo in coda
+# ogni 2 ore e parte appena il precedente finisce (concurrency senza cancellazione): cosi' la copertura e' continua
+# anche se GitHub salta qualche partenza programmata. Ogni lavoro gira su una macchina (e un indirizzo) diversa.
+
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      una_volta:
+        description: "si = una sola lettura subito (prova)"
+        default: "no"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lettore-totem
+  cancel-in-progress: false
+
+jobs:
+  legge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installa librerie
+        run: pip install requests beautifulsoup4 cryptography
+
+      - name: Legge il totem e distribuisce i turni
+        env:
+          NTFY_TOPIC_CASA: ${{ secrets.NTFY_TOPIC_CASA }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TOTEM_UTENTE: ${{ secrets.TOTEM_UTENTE }}
+          TOTEM_PASSWORD: ${{ secrets.TOTEM_PASSWORD }}
+          UNA_VOLTA: ${{ inputs.una_volta == 'si' && 'si' || '' }}
+        run: python -u lettore.py

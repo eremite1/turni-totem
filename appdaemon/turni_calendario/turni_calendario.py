@@ -1,5 +1,6 @@
 """
 Turni dal totem ATAC -> Google Calendar "orari lavoro" (AppDaemon, mini PC).
+NON entra nel totem: legge il pacchetto lasciato dal lettore unico su GitHub (lettore.py).
 
 - Un evento per OGNI frazione del turno (spezzato o nastro): mai una sola.
 - Legge da 14 giorni fa a 21 giorni avanti: corregge anche i turni passati.
@@ -88,17 +89,21 @@ class TurniCalendario(hass.Hass):
         self.prova = bool(self.args.get("prova", True))
         self.file_originali = os.path.join(os.path.dirname(os.path.abspath(__file__)), "turni_originali.json")
         self.file_stato = os.path.join(os.path.dirname(os.path.abspath(__file__)), "turni_forzati.json")
-        # ogni mezz'ora, 24 ore su 24 (ai minuti 05 e 35): UNA sola lettura del totem
-        # alimenta sia il calendario sia Home Assistant (prima c'erano due accessi separati)
-        for ora in range(24):
-            for minuto in ("05", "35"):
-                self.run_daily(self.sincronizza, f"{ora:02d}:{minuto}:00")
-        self.run_in(self.sincronizza, 30)  # primo giro 30 secondi dopo l'avvio
+        # Il programma NON entra piu' nel totem (il blocco dell'indirizzo del wifi di casa): i turni li legge
+        # UN solo lettore su GitHub, a intervalli irregolari, e li lascia su un canale privato.
+        # Qui ogni 10 minuti guardo se c'e' un pacchetto nuovo e, solo allora, aggiorno il calendario.
+        self.file_pacchetto = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pacchetto_id.txt")
+        try:
+            with open(self.file_pacchetto) as f:
+                self.ultimo_id = f.read().strip()
+        except OSError:
+            self.ultimo_id = ""
+        self.id_in_corso = ""
+        self.run_every(self.sincronizza, "now+20", 600)
         # storico dei mesi passati: una volta sola (finche' non esiste storico_fatto.txt)
         self.file_riepilogo = os.path.join(os.path.dirname(os.path.abspath(__file__)), "riepilogo_fatto.txt")
         self.file_storico = os.path.join(os.path.dirname(os.path.abspath(__file__)), "storico_fatto.txt")
-        if not self.prova and not os.path.exists(self.file_storico):
-            self.run_in(self.avvia_storico, 240)
+        # (sospeso: il programma non entra piu' nel totem; lo storico e' gia' stato caricato)
         self.log(f"Turni calendario pronto (modalita' prova: {self.prova})")
 
     # ------------------------------------------------------------ ponte Google
@@ -114,7 +119,7 @@ class TurniCalendario(hass.Hass):
     # ------------------------------------------------------------ calcolo frazioni
     def frazioni(self, giorno, voce):
         """Elenco di (inizio_iso, fine_iso, titolo) per il giorno, una per frazione."""
-        t = self.casa.orari_e_luoghi(voce.get("dati", {}))
+        t = voce.get("t") or self.casa.orari_e_luoghi(voce.get("dati", {}))
         linea = (t.get("al") or "").split("-")[0] or voce.get("testo", "")
         if "p" in t:
             pezzi = t["p"]
@@ -225,15 +230,10 @@ class TurniCalendario(hass.Hass):
     def _sincronizza(self):
         oggi = datetime.now(ROMA).date()
         giorni = [oggi + timedelta(days=d) for d in range(-GIORNI_INDIETRO, GIORNI_AVANTI + 1)]
-        totem = self.turni.Totem()
-        if not totem.accedi():
-            raise RuntimeError("accesso al totem non riuscito (controlla utente e password)")
-        letti = self.turni.leggi_giorni(totem, giorni)
-        if not letti:
-            raise RuntimeError("il totem non ha restituito turni")
-        self._manda_casa(letti, oggi)   # prima dei cambi consensuali: a Home Assistant va il turno del totem, com'era
-        self._riepilogo(totem, oggi)    # una volta al giorno, con lo STESSO accesso
-        note_cambio = self._applica_cambi(totem, letti, oggi)
+        letti = self._leggi_pacchetto()
+        if letti is None:
+            return   # nessun pacchetto nuovo: non faccio nulla
+        note_cambio = self._applica_cambi(letti, oggi)
 
         # eventi gia' presenti nel calendario nel periodo
         presenti = self.ponte(azione="elenco", calendario=CALENDARIO,
@@ -350,6 +350,7 @@ class TurniCalendario(hass.Hass):
 
         self.log(f"Turni: creati {crea_n}, aggiornati {agg_n}, eliminati {del_n}, forzati {len(forzati)}")
         self._salva_stato(scritto, forzati, oggi)
+        self._pacchetto_fatto()
         if cambi:
             self.avvisa("Turno cambiato", "\n".join(cambi))
         if disallineati:
@@ -364,52 +365,42 @@ class TurniCalendario(hass.Hass):
             self.avvisa("Turni: prova completata",
                         f"Da creare {crea_n}, da aggiornare {agg_n}, da eliminare {del_n}. Nessuna modifica fatta (modalita' prova).")
 
-    def _manda_casa(self, letti, oggi):
-        """Manda a Home Assistant (canale ntfy privato) gli stessi turni appena letti dal totem,
-        (la copia cifrata per la Segretaria la fa un lavoro GitHub, partendo da questo stesso pacchetto).
-        Non deve mai bloccare il calendario."""
-        try:
-            canale = str(self.get_state("input_text.turni_canale") or "").strip()
-            if not canale or canale in ("unknown", "unavailable"):
-                self.log("Home Assistant: canale dei turni non impostato, non mando nulla", level="WARNING")
-                return
-            da, a = oggi - timedelta(days=1), oggi + timedelta(days=self.casa.GIORNI_AVANTI)
-            parte = {k: v for k, v in letti.items() if da <= date.fromisoformat(k) <= a}
-            testo, n = self.casa.costruisci(parte, oggi)
-            r = requests.post(f"https://ntfy.sh/{canale}", data=testo.encode("utf-8"),
-                              headers={"Title": "casa-turni", "Tags": "house", "Priority": "min"}, timeout=30)
-            self.log(f"Turni mandati a Home Assistant: {n} giorni, risposta {r.status_code}")
-        except Exception as e:  # noqa: BLE001
-            self.log(f"Invio a Home Assistant non riuscito: {type(e).__name__}: {e}", level="WARNING")
-
-    def _riepilogo(self, totem, oggi):
-        """Una volta al giorno (dopo le 10): nastri, notturno e straordinari del mese, calcolati con lo STESSO
-        accesso gia' aperto. Il risultato (solo numeri, compresso) va a un canale privato; un lavoro GitHub
-        lo pubblica nel ramo "riepilogo". Non deve mai bloccare il calendario."""
-        try:
-            if datetime.now(ROMA).hour < 10:
-                return
+    def _leggi_pacchetto(self):
+        """Prende l'ultimo pacchetto di turni lasciato dal lettore unico (canale privato "cal-...").
+        None se non c'e' niente di nuovo dall'ultima volta."""
+        canale = str(self.get_state("input_text.turni_canale") or "").strip()
+        if not canale or canale in ("unknown", "unavailable"):
+            self.log("Canale dei turni non impostato in Home Assistant", level="WARNING")
+            return None
+        topic = "cal-" + hashlib.sha256(canale.encode()).hexdigest()[:40]
+        r = requests.get(f"https://ntfy.sh/{topic}/json?poll=1&since=12h", timeout=30)
+        r.raise_for_status()
+        ultimo = None
+        for riga in r.text.splitlines():
             try:
-                with open(self.file_riepilogo) as f:
-                    if f.read().strip() == oggi.isoformat():
-                        return
-            except OSError:
-                pass
-            canale = str(self.get_state("input_text.turni_canale") or "").strip()
-            if not canale or canale in ("unknown", "unavailable"):
-                return
-            import calcola_mesi  # noqa: E402
-            rie = calcola_mesi.calcola(totem, oggi)
-            testo = base64.b64encode(zlib.compress(json.dumps(rie, separators=(",", ":")).encode())).decode()
-            topic = "riep-" + hashlib.sha256(canale.encode()).hexdigest()[:40]
-            r = requests.post(f"https://ntfy.sh/{topic}", data=testo.encode(),
-                              headers={"Title": "casa-riepilogo", "Priority": "min"}, timeout=30)
-            if r.status_code == 200:
-                with open(self.file_riepilogo, "w") as f:
-                    f.write(oggi.isoformat())
-            self.log(f"Riepilogo nastri/notturno/straordinari: {len(rie['mesi'])} mesi, risposta {r.status_code}")
-        except Exception as e:  # noqa: BLE001
-            self.log(f"Riepilogo non riuscito: {type(e).__name__}: {e}", level="WARNING")
+                m = json.loads(riga)
+            except ValueError:
+                continue
+            if m.get("event") == "message" and m.get("message"):
+                ultimo = m
+        if ultimo is None or ultimo.get("id") == self.ultimo_id:
+            return None
+        dati = json.loads(zlib.decompress(base64.b64decode(ultimo["message"])))
+        self.id_in_corso = ultimo["id"]
+        ore = (datetime.now().timestamp() - ultimo["time"]) / 3600
+        self.log(f"Pacchetto turni nuovo ({ore:.1f} ore fa, {len(dati['g'])} giorni)")
+        return {iso: {"testo": v.get("x", ""), "t": v.get("t", {}), "c": v.get("c"), "cc": v.get("cc")}
+                for iso, v in dati["g"].items()}
+
+    def _pacchetto_fatto(self):
+        if not self.id_in_corso:
+            return
+        self.ultimo_id = self.id_in_corso
+        try:
+            with open(self.file_pacchetto, "w") as f:
+                f.write(self.ultimo_id)
+        except OSError as e:
+            self.log(f"Impossibile ricordare il pacchetto: {e}", level="WARNING")
 
     def _carica_stato(self):
         """scritto: cosa ho scritto io per ogni chiave; forzati: turni modificati a mano, da non sovrascrivere."""
@@ -430,9 +421,10 @@ class TurniCalendario(hass.Hass):
         except Exception as e:  # noqa: BLE001
             self.log(f"Stato dei turni forzati non salvato: {e}", level="WARNING")
 
-    def _applica_cambi(self, totem, letti, oggi):
+    def _applica_cambi(self, letti, oggi):
         """Cambio consensuale gia' CONCORDATO ma non ancora applicato dal totem (il totem aggiorna il
         turno solo il giorno prima): uso il turno del collega, che e' quello che avro' io.
+        Il turno del collega lo ha gia' letto il lettore unico e sta nel pacchetto.
         Se il totem ha gia' applicato il cambio (il mio turno e' diverso da quello di prima) non tocco nulla."""
         note = {}
         try:
@@ -441,48 +433,25 @@ class TurniCalendario(hass.Hass):
                     orig = json.load(f)
             except Exception:  # noqa: BLE001
                 orig = {}
-            mia = str(totem.matricola)
             for iso in sorted(letti):
                 if iso < oggi.isoformat():
                     continue
                 v = letti[iso]
-                d = v.get("dati", {})
-                conc = None
-                for i in range(6):
-                    st = d.get(f"colore.status#{i}", "").lower()
-                    # "Concordata" -> poi "INV BDROP" (in gestione alla CPS) -> poi accettata: il cambio vale in tutti i casi
-                    if d.get(f"colore.seq#{i}") == "7" and any(x in st for x in ("concordat", "inv bdrop", "accettat")):
-                        conc = i
-                        break
-                if conc is None:
-                    if v.get("colore"):
-                        cd = {k: x for k, x in d.items() if k.startswith("colore.")}
-                        self.log(f"STATO {iso} testo={v.get('testo')!r} stato={v.get('stato')!r} {json.dumps(cd, ensure_ascii=False)}")
+                if not v.get("c"):
                     orig[iso] = v.get("testo", "")
                     continue
                 if iso not in orig:
                     orig[iso] = v.get("testo", "")
                 if v.get("testo", "") != orig[iso]:
                     continue   # il totem ha gia' applicato il cambio
-                altri = [str(d.get(f"colore.{k}#{conc}", "")) for k in ("matricola", "matricola2")]
-                altri = [m for m in altri if m and m != mia]
-                if not altri:
-                    self.log(f"CAMBIO {iso}: collega non riconosciuto", level="WARNING")
-                    continue
-                collega = altri[0]
-                totem.matricola = collega
-                try:
-                    r = self.turni.leggi_giorni(totem, [date.fromisoformat(iso)])
-                finally:
-                    totem.matricola = mia
-                pv = (r or {}).get(iso)
-                if pv and (pv.get("testo") or "").strip() and pv["testo"] != v.get("testo"):
-                    letti[iso] = dict(v, testo=pv["testo"], dati=pv["dati"])
-                    note[iso] = (f"🔁 Cambio consensuale concordato con la matricola {collega}: "
+                cc = v.get("cc")
+                if cc and (cc.get("x") or "").strip() and cc["x"] != v.get("testo"):
+                    letti[iso] = dict(v, testo=cc["x"], t=cc["t"])
+                    note[iso] = (f"🔁 Cambio consensuale concordato con la matricola {cc.get('m')}: "
                                  f"turno dal totem del collega (il tuo verra' aggiornato il giorno prima)")
-                    self.log(f"CAMBIO {iso}: {v.get('testo')} -> {pv['testo']} (collega {collega})")
+                    self.log(f"CAMBIO {iso}: {v.get('testo')} -> {cc['x']} (collega {cc.get('m')})")
                 else:
-                    self.log(f"CAMBIO {iso}: turno del collega {collega} non leggibile dal totem", level="WARNING")
+                    self.log(f"CAMBIO {iso}: turno del collega non disponibile nel pacchetto", level="WARNING")
             with open(self.file_originali, "w") as f:
                 json.dump({k: x for k, x in orig.items() if k >= oggi.isoformat()}, f)
         except Exception as e:  # noqa: BLE001
