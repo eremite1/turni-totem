@@ -6,6 +6,7 @@ on:
     # a volte salta un avvio programmato: così ne basta uno che parte.
     # Il programma scarta da solo quelli troppo presto e, appena uno è partito,
     # gli altri si fermano (concurrency). Coprono sia ora solare che legale.
+    - cron: "35 6 * * 1-6"
     - cron: "5 7 * * 1-6"
     - cron: "35 7 * * 1-6"
     - cron: "5 8 * * 1-6"
