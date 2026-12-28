@@ -34,6 +34,10 @@ WA_NUMERO = os.environ.get("WHATSAPP_NUMERO", "")
 WA_APIKEY = os.environ.get("CALLMEBOT_APIKEY", "")
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "")
 NTFY_TOPIC_COLLEGHI = os.environ.get("NTFY_TOPIC_COLLEGHI", "")
+# Sorveglianza del turno di un collega (matricola) per un singolo giorno:
+# avvisa quando cambia il suo codice turno. Usata per i cambi concordati.
+WATCH_MATRICOLA = os.environ.get("WATCH_MATRICOLA", "").strip()
+WATCH_DATA = os.environ.get("WATCH_DATA", "").strip()  # formato AAAA-MM-GG
 
 INTERVALLO_SECONDI = int(os.environ.get("INTERVALLO_SECONDI", "60"))
 ORA_INIZIO = 8
@@ -184,6 +188,21 @@ def matricole_possibili():
     if cifre and cifre not in cand:
         cand.append(cifre)
     return [c for c in cand if c]
+
+
+def leggi_turno_altro(totem, matricola, data_iso):
+    """Il codice turno di un'altra matricola per un giorno (cambi concordati).
+    Usa la sessione gia' aperta, senza toccare i dati dell'utente."""
+    di = data_iso + " 00:00:00"
+    df = data_iso + " 23:59:59"
+    righe = scarica(totem, "bdrop.aspx?sStatus=0",
+                    {"strMatricola": matricola, "dataInizio": di, "dataFine": df,
+                     "_nc": str(int(time.time() * 1000))})
+    if righe is None:
+        return None
+    att = [str(t.get("ATTIVITA_EFFETTIVA") or "").strip() for t in righe
+           if str(t.get("DATAATTIVITA") or "")[:10] == data_iso]
+    return " ".join(a for a in att if a)
 
 
 def leggi_giorni(totem, date):
@@ -574,6 +593,23 @@ def main():
                     finestra_da = datetime.now(ROMA)
                 elif not finestra_veloce:
                     finestra_da = None
+            # --- Sorveglianza turno di un collega (cambio concordato) ---
+            # Controllo leggero: ogni ~3 minuti, solo per il giorno indicato,
+            # avviso quando cambia il suo codice. Nessun dato nei log pubblici.
+            if (WATCH_MATRICOLA and WATCH_DATA and oggi.isoformat() <= WATCH_DATA
+                    and controlli % 3 == 0):
+                cod = leggi_turno_altro(totem, WATCH_MATRICOLA, WATCH_DATA)
+                if cod is not None:
+                    prima = stato.get("_watch")
+                    if prima is None:
+                        stato["_watch"] = cod
+                        log("Watch collega: primo rilevamento")
+                    elif prima != cod:
+                        gg = f"{WATCH_DATA[8:10]}/{WATCH_DATA[5:7]}"
+                        whatsapp(f"👤 Turno del collega aggiornato per il {gg}:\n"
+                                 f"{prima or '(vuoto)'} ➜ {cod or '(vuoto)'}")
+                        stato["_watch"] = cod
+                        log("Watch collega: codice cambiato (notificato)")
             salva_stato(stato)
             if controlli % 30 == 1:
                 log(f"Controllo n. {controlli}: tutto regolare")
