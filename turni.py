@@ -596,8 +596,7 @@ def main():
             # --- Sorveglianza turno di un collega (cambio concordato) ---
             # Controllo leggero: ogni ~3 minuti, solo per il giorno indicato,
             # avviso quando cambia il suo codice. Nessun dato nei log pubblici.
-            if (WATCH_MATRICOLA and WATCH_DATA and oggi.isoformat() <= WATCH_DATA
-                    and controlli % 3 == 0):
+            if (WATCH_MATRICOLA and WATCH_DATA and oggi.isoformat() <= WATCH_DATA):
                 cod = leggi_turno_altro(totem, WATCH_MATRICOLA, WATCH_DATA)
                 if cod is not None:
                     prima = stato.get("_watch")
