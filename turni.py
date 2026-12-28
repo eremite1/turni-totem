@@ -14,6 +14,7 @@ nei registri (log) il contenuto dei turni, nomi o matricole.
 import hashlib
 import json
 import os
+import random
 import re
 import sys
 import time
@@ -461,6 +462,8 @@ def main():
     in_gestione = False      # in gestione CPS (anche prima del cambio codice)
     finestra_da = None       # quando e' iniziata la finestra "in gestione CPS"
     MAX_FINESTRA = timedelta(minutes=20)  # per quanto rifare login/logout
+    ultima_pubblicazione = 0.0   # ultima volta che ho passato i turni al calendario/casa
+    prossima_pubblicazione = time.time() + 30
     while datetime.now(ROMA) < fine:
         if stop_alle and datetime.now(ROMA) >= stop_alle and not finestra_veloce:
             log("Turni usciti e controllo extra finito: mi fermo")
@@ -574,6 +577,14 @@ def main():
             salva_stato(stato)
             if controlli % 30 == 1:
                 log(f"Controllo n. {controlli}: tutto regolare")
+            # stessa sessione: passo i turni anche al calendario/casa (un solo accesso al totem)
+            if time.time() >= prossima_pubblicazione and os.environ.get("NTFY_TOPIC_CASA"):
+                prossima_pubblicazione = time.time() + random.uniform(8, 14) * 60
+                try:
+                    import lettore  # noqa: E402
+                    log("Pubblico i turni per calendario e casa" if lettore.giro(totem) else "Pubblicazione non riuscita")
+                except Exception as e:  # noqa: BLE001
+                    log(f"Pubblicazione: errore {type(e).__name__}")
         except Exception as e:  # noqa: BLE001 - qualsiasi errore: riprovo
             errori_di_fila += 1
             log(f"Errore ({type(e).__name__}), riprovo")

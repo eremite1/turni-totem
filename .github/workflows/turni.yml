@@ -42,7 +42,7 @@ jobs:
           python-version: "3.12"
 
       - name: Installa librerie
-        run: pip install requests beautifulsoup4
+        run: pip install requests beautifulsoup4 cryptography
 
       - name: Recupera memoria dei turni
         uses: actions/cache/restore@v4
@@ -59,6 +59,7 @@ jobs:
           CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           NTFY_TOPIC_COLLEGHI: ${{ secrets.NTFY_TOPIC_COLLEGHI }}
+          NTFY_TOPIC_CASA: ${{ secrets.NTFY_TOPIC_CASA }}
           INTERVALLO_SECONDI: "60"
           MODALITA_TEST: ${{ github.event_name == 'workflow_dispatch' && inputs.test }}
           SUBITO: ${{ github.event_name == 'workflow_dispatch' && inputs.subito }}

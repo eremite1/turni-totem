@@ -121,16 +121,17 @@ def pacchetto_calendario(letti, totem, oggi, turni, casa):
     return testo, len(giorni)
 
 
-def giro():
-    """Una lettura completa. True se riuscita."""
+def giro(totem=None):
+    """Una lettura completa (con una sessione gia' aperta, se data). True se riuscita."""
     import turni  # noqa: E402
     import turni_casa  # noqa: E402
     oggi = datetime.now(ROMA).date()
     giorni = [oggi + timedelta(days=d) for d in range(-GIORNI_INDIETRO, GIORNI_AVANTI + 1)]
-    totem = turni.Totem()
-    if not totem.accedi():
-        print("Accesso al totem non riuscito")
-        return False
+    if totem is None:
+        totem = turni.Totem()
+        if not totem.accedi():
+            print("Accesso al totem non riuscito")
+            return False
     letti = turni.leggi_giorni(totem, giorni)
     if not letti:
         print("Il totem non ha restituito turni")
@@ -218,6 +219,14 @@ def main():
             break
         print(f"Pausa {pausa / 60:.0f} minuti")
         time.sleep(pausa)
+        try:
+            ultimi = messaggi(TOPIC_CAL, "12h")
+            if not UNA_VOLTA and ultimi and (time.time() - ultimi[-1]["time"]) / 60 < 30:
+                print("Calendario appena aggiornato dal controllo ogni minuto: salto questa lettura")
+                pausa = random.uniform(10, 25) * 60
+                continue
+        except Exception as e:  # noqa: BLE001
+            print("canale non leggibile:", e)
         try:
             ok = giro()
         except Exception as e:  # noqa: BLE001
