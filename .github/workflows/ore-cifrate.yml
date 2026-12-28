@@ -1,0 +1,33 @@
+name: Ore cifrate dal totem (una tantum)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ore-cifrate
+  cancel-in-progress: false
+
+jobs:
+  calcola:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests beautifulsoup4
+      - name: Legge e cifra
+        env:
+          TOTEM_UTENTE: ${{ secrets.TOTEM_UTENTE }}
+          TOTEM_PASSWORD: ${{ secrets.TOTEM_PASSWORD }}
+        run: python ore_cifrate.py
+      - name: Salva il risultato nel ramo "ore-cifrate"
+        run: |
+          mkdir -p /tmp/out && cp ore.bin ore.key /tmp/out/
+          git config user.name "turni-bot"; git config user.email "turni-bot@users.noreply.github.com"
+          git checkout --orphan ore-cifrate && git rm -rfq . && cp /tmp/out/ore.bin /tmp/out/ore.key .
+          git add ore.bin ore.key && git commit -qm "Ore cifrate" && git push -fq origin ore-cifrate
