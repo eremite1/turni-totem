@@ -8,6 +8,14 @@ tot = turni.Totem()
 if not tot.accedi():
     sys.exit("Accesso non riuscito")
 out = {"righe": {}, "pagine": {}}
+if not tot.matricola:   # trova la matricola provando quelle possibili, come fa ore_medie.py
+    _d1 = (date.today() - timedelta(days=20)).strftime("%Y-%m-%d 00:00:00")
+    _d2 = date.today().strftime("%Y-%m-%d 23:59:59")
+    for _m in turni.matricole_possibili():
+        if turni.scarica(tot, "bdrop.aspx?sStatus=0", {"strMatricola": _m, "dataInizio": _d1, "dataFine": _d2}):
+            tot.matricola = _m
+            break
+print("matricola trovata:", bool(tot.matricola))
 d, oggi = date(2024, 7, 22), date.today()
 while d <= oggi:
     f = min(oggi, d + timedelta(days=30))
