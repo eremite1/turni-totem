@@ -1,0 +1,605 @@
+{
+ "aggiornato": "2026-12-28T16:47",
+ "settimane": {
+  "2024-08-05": {
+   "giorni": 6,
+   "ore_ordinarie": 36.35,
+   "ore_con_straord": 36.35
+  },
+  "2024-08-12": {
+   "giorni": 6,
+   "ore_ordinarie": 34.08,
+   "ore_con_straord": 34.08
+  },
+  "2024-08-19": {
+   "giorni": 6,
+   "ore_ordinarie": 36.33,
+   "ore_con_straord": 36.33
+  },
+  "2024-08-26": {
+   "giorni": 6,
+   "ore_ordinarie": 35.0,
+   "ore_con_straord": 38.23
+  },
+  "2024-09-02": {
+   "giorni": 6,
+   "ore_ordinarie": 35.07,
+   "ore_con_straord": 35.07
+  },
+  "2024-09-09": {
+   "giorni": 5,
+   "ore_ordinarie": 27.58,
+   "ore_con_straord": 28.33
+  },
+  "2024-09-16": {
+   "giorni": 6,
+   "ore_ordinarie": 36.05,
+   "ore_con_straord": 36.05
+  },
+  "2024-09-23": {
+   "giorni": 6,
+   "ore_ordinarie": 36.02,
+   "ore_con_straord": 36.02
+  },
+  "2024-09-30": {
+   "giorni": 6,
+   "ore_ordinarie": 37.67,
+   "ore_con_straord": 37.67
+  },
+  "2024-10-07": {
+   "giorni": 6,
+   "ore_ordinarie": 34.88,
+   "ore_con_straord": 35.95
+  },
+  "2024-10-14": {
+   "giorni": 6,
+   "ore_ordinarie": 37.68,
+   "ore_con_straord": 38.27
+  },
+  "2024-10-21": {
+   "giorni": 6,
+   "ore_ordinarie": 35.18,
+   "ore_con_straord": 35.18
+  },
+  "2024-10-28": {
+   "giorni": 6,
+   "ore_ordinarie": 36.13,
+   "ore_con_straord": 37.8
+  },
+  "2024-11-04": {
+   "giorni": 6,
+   "ore_ordinarie": 36.45,
+   "ore_con_straord": 36.98
+  },
+  "2024-11-11": {
+   "giorni": 6,
+   "ore_ordinarie": 36.57,
+   "ore_con_straord": 36.57
+  },
+  "2024-11-18": {
+   "giorni": 5,
+   "ore_ordinarie": 29.2,
+   "ore_con_straord": 29.38
+  },
+  "2024-11-25": {
+   "giorni": 6,
+   "ore_ordinarie": 38.13,
+   "ore_con_straord": 39.33
+  },
+  "2024-12-02": {
+   "giorni": 6,
+   "ore_ordinarie": 38.78,
+   "ore_con_straord": 38.78
+  },
+  "2024-12-09": {
+   "giorni": 6,
+   "ore_ordinarie": 37.82,
+   "ore_con_straord": 37.82
+  },
+  "2024-12-16": {
+   "giorni": 6,
+   "ore_ordinarie": 34.4,
+   "ore_con_straord": 34.62
+  },
+  "2024-12-23": {
+   "giorni": 6,
+   "ore_ordinarie": 37.72,
+   "ore_con_straord": 38.63
+  },
+  "2024-12-30": {
+   "giorni": 6,
+   "ore_ordinarie": 36.73,
+   "ore_con_straord": 37.3
+  },
+  "2025-01-06": {
+   "giorni": 6,
+   "ore_ordinarie": 37.62,
+   "ore_con_straord": 37.62
+  },
+  "2025-01-13": {
+   "giorni": 6,
+   "ore_ordinarie": 35.33,
+   "ore_con_straord": 35.9
+  },
+  "2025-01-20": {
+   "giorni": 6,
+   "ore_ordinarie": 37.02,
+   "ore_con_straord": 37.22
+  },
+  "2025-01-27": {
+   "giorni": 5,
+   "ore_ordinarie": 26.67,
+   "ore_con_straord": 26.67
+  },
+  "2025-02-03": {
+   "giorni": 6,
+   "ore_ordinarie": 34.9,
+   "ore_con_straord": 34.9
+  },
+  "2025-02-10": {
+   "giorni": 6,
+   "ore_ordinarie": 36.8,
+   "ore_con_straord": 38.82
+  },
+  "2025-02-17": {
+   "giorni": 6,
+   "ore_ordinarie": 37.13,
+   "ore_con_straord": 37.5
+  },
+  "2025-02-24": {
+   "giorni": 6,
+   "ore_ordinarie": 34.62,
+   "ore_con_straord": 35.57
+  },
+  "2025-03-03": {
+   "giorni": 6,
+   "ore_ordinarie": 38.0,
+   "ore_con_straord": 38.0
+  },
+  "2025-03-10": {
+   "giorni": 6,
+   "ore_ordinarie": 38.53,
+   "ore_con_straord": 38.53
+  },
+  "2025-04-07": {
+   "giorni": 5,
+   "ore_ordinarie": 27.37,
+   "ore_con_straord": 27.87
+  },
+  "2025-04-14": {
+   "giorni": 6,
+   "ore_ordinarie": 33.88,
+   "ore_con_straord": 33.88
+  },
+  "2025-04-21": {
+   "giorni": 6,
+   "ore_ordinarie": 38.0,
+   "ore_con_straord": 38.8
+  },
+  "2025-04-28": {
+   "giorni": 6,
+   "ore_ordinarie": 35.8,
+   "ore_con_straord": 35.8
+  },
+  "2025-05-05": {
+   "giorni": 6,
+   "ore_ordinarie": 40.13,
+   "ore_con_straord": 40.13
+  },
+  "2025-05-12": {
+   "giorni": 6,
+   "ore_ordinarie": 35.9,
+   "ore_con_straord": 36.55
+  },
+  "2025-05-19": {
+   "giorni": 6,
+   "ore_ordinarie": 36.42,
+   "ore_con_straord": 36.63
+  },
+  "2025-05-26": {
+   "giorni": 6,
+   "ore_ordinarie": 37.13,
+   "ore_con_straord": 37.58
+  },
+  "2025-06-02": {
+   "giorni": 6,
+   "ore_ordinarie": 38.08,
+   "ore_con_straord": 38.08
+  },
+  "2025-06-09": {
+   "giorni": 6,
+   "ore_ordinarie": 37.65,
+   "ore_con_straord": 39.7
+  },
+  "2025-06-16": {
+   "giorni": 6,
+   "ore_ordinarie": 36.57,
+   "ore_con_straord": 36.57
+  },
+  "2025-06-23": {
+   "giorni": 5,
+   "ore_ordinarie": 30.3,
+   "ore_con_straord": 30.3
+  },
+  "2025-06-30": {
+   "giorni": 6,
+   "ore_ordinarie": 34.77,
+   "ore_con_straord": 35.7
+  },
+  "2025-07-07": {
+   "giorni": 6,
+   "ore_ordinarie": 36.05,
+   "ore_con_straord": 36.4
+  },
+  "2025-07-21": {
+   "giorni": 1,
+   "ore_ordinarie": 5.18,
+   "ore_con_straord": 5.18
+  },
+  "2025-07-28": {
+   "giorni": 6,
+   "ore_ordinarie": 35.43,
+   "ore_con_straord": 35.43
+  },
+  "2025-08-04": {
+   "giorni": 6,
+   "ore_ordinarie": 36.45,
+   "ore_con_straord": 36.45
+  },
+  "2025-08-11": {
+   "giorni": 6,
+   "ore_ordinarie": 34.95,
+   "ore_con_straord": 34.95
+  },
+  "2025-08-18": {
+   "giorni": 6,
+   "ore_ordinarie": 36.67,
+   "ore_con_straord": 38.05
+  },
+  "2025-08-25": {
+   "giorni": 5,
+   "ore_ordinarie": 30.97,
+   "ore_con_straord": 30.97
+  },
+  "2025-09-01": {
+   "giorni": 6,
+   "ore_ordinarie": 36.75,
+   "ore_con_straord": 36.75
+  },
+  "2025-09-08": {
+   "giorni": 5,
+   "ore_ordinarie": 31.5,
+   "ore_con_straord": 32.42
+  },
+  "2025-09-15": {
+   "giorni": 6,
+   "ore_ordinarie": 37.15,
+   "ore_con_straord": 39.85
+  },
+  "2025-09-22": {
+   "giorni": 6,
+   "ore_ordinarie": 35.7,
+   "ore_con_straord": 35.7
+  },
+  "2025-09-29": {
+   "giorni": 6,
+   "ore_ordinarie": 34.85,
+   "ore_con_straord": 37.23
+  },
+  "2025-10-06": {
+   "giorni": 6,
+   "ore_ordinarie": 36.5,
+   "ore_con_straord": 36.75
+  },
+  "2025-10-13": {
+   "giorni": 6,
+   "ore_ordinarie": 37.53,
+   "ore_con_straord": 37.53
+  },
+  "2025-10-20": {
+   "giorni": 6,
+   "ore_ordinarie": 36.37,
+   "ore_con_straord": 39.03
+  },
+  "2025-10-27": {
+   "giorni": 6,
+   "ore_ordinarie": 36.57,
+   "ore_con_straord": 39.02
+  },
+  "2025-11-03": {
+   "giorni": 5,
+   "ore_ordinarie": 30.03,
+   "ore_con_straord": 32.62
+  },
+  "2025-11-10": {
+   "giorni": 6,
+   "ore_ordinarie": 38.02,
+   "ore_con_straord": 38.02
+  },
+  "2025-11-17": {
+   "giorni": 6,
+   "ore_ordinarie": 34.23,
+   "ore_con_straord": 37.75
+  },
+  "2025-11-24": {
+   "giorni": 6,
+   "ore_ordinarie": 37.3,
+   "ore_con_straord": 37.3
+  },
+  "2025-12-01": {
+   "giorni": 6,
+   "ore_ordinarie": 35.22,
+   "ore_con_straord": 37.33
+  },
+  "2025-12-08": {
+   "giorni": 6,
+   "ore_ordinarie": 37.12,
+   "ore_con_straord": 37.3
+  },
+  "2025-12-15": {
+   "giorni": 6,
+   "ore_ordinarie": 36.28,
+   "ore_con_straord": 36.28
+  },
+  "2025-12-22": {
+   "giorni": 6,
+   "ore_ordinarie": 34.95,
+   "ore_con_straord": 35.25
+  },
+  "2025-12-29": {
+   "giorni": 3,
+   "ore_ordinarie": 18.23,
+   "ore_con_straord": 18.23
+  },
+  "2026-01-05": {
+   "giorni": 4,
+   "ore_ordinarie": 25.55,
+   "ore_con_straord": 25.55
+  },
+  "2026-01-12": {
+   "giorni": 5,
+   "ore_ordinarie": 30.4,
+   "ore_con_straord": 32.63
+  },
+  "2026-01-19": {
+   "giorni": 6,
+   "ore_ordinarie": 35.05,
+   "ore_con_straord": 35.05
+  },
+  "2026-01-26": {
+   "giorni": 6,
+   "ore_ordinarie": 36.85,
+   "ore_con_straord": 36.85
+  },
+  "2026-02-02": {
+   "giorni": 6,
+   "ore_ordinarie": 33.68,
+   "ore_con_straord": 36.68
+  },
+  "2026-02-09": {
+   "giorni": 5,
+   "ore_ordinarie": 27.12,
+   "ore_con_straord": 27.12
+  },
+  "2026-02-16": {
+   "giorni": 6,
+   "ore_ordinarie": 35.97,
+   "ore_con_straord": 35.97
+  },
+  "2026-02-23": {
+   "giorni": 6,
+   "ore_ordinarie": 37.95,
+   "ore_con_straord": 37.95
+  },
+  "2026-03-02": {
+   "giorni": 6,
+   "ore_ordinarie": 36.63,
+   "ore_con_straord": 36.63
+  },
+  "2026-03-09": {
+   "giorni": 6,
+   "ore_ordinarie": 35.93,
+   "ore_con_straord": 37.67
+  },
+  "2026-03-16": {
+   "giorni": 6,
+   "ore_ordinarie": 36.33,
+   "ore_con_straord": 38.25
+  },
+  "2026-03-23": {
+   "giorni": 5,
+   "ore_ordinarie": 31.68,
+   "ore_con_straord": 34.6
+  },
+  "2026-03-30": {
+   "giorni": 6,
+   "ore_ordinarie": 34.92,
+   "ore_con_straord": 42.58
+  },
+  "2026-04-06": {
+   "giorni": 5,
+   "ore_ordinarie": 29.5,
+   "ore_con_straord": 34.45
+  },
+  "2026-04-13": {
+   "giorni": 6,
+   "ore_ordinarie": 37.2,
+   "ore_con_straord": 38.7
+  },
+  "2026-04-20": {
+   "giorni": 6,
+   "ore_ordinarie": 36.58,
+   "ore_con_straord": 41.33
+  },
+  "2026-04-27": {
+   "giorni": 6,
+   "ore_ordinarie": 37.87,
+   "ore_con_straord": 38.12
+  },
+  "2026-05-04": {
+   "giorni": 6,
+   "ore_ordinarie": 36.88,
+   "ore_con_straord": 38.27
+  },
+  "2026-05-11": {
+   "giorni": 6,
+   "ore_ordinarie": 34.38,
+   "ore_con_straord": 35.13
+  },
+  "2026-05-18": {
+   "giorni": 6,
+   "ore_ordinarie": 37.95,
+   "ore_con_straord": 38.48
+  },
+  "2026-05-25": {
+   "giorni": 6,
+   "ore_ordinarie": 36.67,
+   "ore_con_straord": 37.25
+  },
+  "2026-06-01": {
+   "giorni": 5,
+   "ore_ordinarie": 27.55,
+   "ore_con_straord": 27.95
+  },
+  "2026-06-08": {
+   "giorni": 5,
+   "ore_ordinarie": 28.78,
+   "ore_con_straord": 29.45
+  },
+  "2026-06-15": {
+   "giorni": 6,
+   "ore_ordinarie": 37.45,
+   "ore_con_straord": 37.62
+  },
+  "2026-06-22": {
+   "giorni": 6,
+   "ore_ordinarie": 35.38,
+   "ore_con_straord": 36.0
+  },
+  "2026-07-06": {
+   "giorni": 1,
+   "ore_ordinarie": 5.6,
+   "ore_con_straord": 5.6
+  },
+  "2026-07-13": {
+   "giorni": 6,
+   "ore_ordinarie": 36.88,
+   "ore_con_straord": 39.0
+  },
+  "2026-07-20": {
+   "giorni": 6,
+   "ore_ordinarie": 35.47,
+   "ore_con_straord": 38.98
+  },
+  "2026-07-27": {
+   "giorni": 6,
+   "ore_ordinarie": 34.42,
+   "ore_con_straord": 37.4
+  },
+  "2026-08-03": {
+   "giorni": 6,
+   "ore_ordinarie": 35.58,
+   "ore_con_straord": 40.3
+  },
+  "2026-08-10": {
+   "giorni": 5,
+   "ore_ordinarie": 29.63,
+   "ore_con_straord": 34.13
+  },
+  "2026-08-17": {
+   "giorni": 6,
+   "ore_ordinarie": 35.2,
+   "ore_con_straord": 37.8
+  },
+  "2026-08-24": {
+   "giorni": 6,
+   "ore_ordinarie": 36.27,
+   "ore_con_straord": 42.6
+  },
+  "2026-08-31": {
+   "giorni": 6,
+   "ore_ordinarie": 36.68,
+   "ore_con_straord": 41.83
+  },
+  "2026-09-07": {
+   "giorni": 6,
+   "ore_ordinarie": 36.77,
+   "ore_con_straord": 38.18
+  },
+  "2026-09-14": {
+   "giorni": 6,
+   "ore_ordinarie": 37.62,
+   "ore_con_straord": 38.17
+  },
+  "2026-09-21": {
+   "giorni": 6,
+   "ore_ordinarie": 34.9,
+   "ore_con_straord": 35.15
+  },
+  "2026-09-28": {
+   "giorni": 6,
+   "ore_ordinarie": 32.92,
+   "ore_con_straord": 38.27
+  },
+  "2026-10-05": {
+   "giorni": 6,
+   "ore_ordinarie": 37.37,
+   "ore_con_straord": 37.37
+  },
+  "2026-10-12": {
+   "giorni": 6,
+   "ore_ordinarie": 35.05,
+   "ore_con_straord": 37.67
+  },
+  "2026-10-19": {
+   "giorni": 5,
+   "ore_ordinarie": 29.52,
+   "ore_con_straord": 30.28
+  },
+  "2026-10-26": {
+   "giorni": 6,
+   "ore_ordinarie": 35.45,
+   "ore_con_straord": 35.45
+  },
+  "2026-11-02": {
+   "giorni": 6,
+   "ore_ordinarie": 37.3,
+   "ore_con_straord": 37.78
+  },
+  "2026-11-09": {
+   "giorni": 6,
+   "ore_ordinarie": 35.85,
+   "ore_con_straord": 35.85
+  },
+  "2026-11-16": {
+   "giorni": 6,
+   "ore_ordinarie": 32.8,
+   "ore_con_straord": 32.8
+  },
+  "2026-11-23": {
+   "giorni": 6,
+   "ore_ordinarie": 34.68,
+   "ore_con_straord": 34.9
+  },
+  "2026-11-30": {
+   "giorni": 5,
+   "ore_ordinarie": 29.92,
+   "ore_con_straord": 30.2
+  },
+  "2026-12-07": {
+   "giorni": 6,
+   "ore_ordinarie": 34.78,
+   "ore_con_straord": 36.9
+  },
+  "2026-12-14": {
+   "giorni": 6,
+   "ore_ordinarie": 36.42,
+   "ore_con_straord": 37.48
+  },
+  "2026-12-21": {
+   "giorni": 6,
+   "ore_ordinarie": 36.57,
+   "ore_con_straord": 38.95
+  }
+ }
+}
