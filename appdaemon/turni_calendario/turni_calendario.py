@@ -56,7 +56,7 @@ def _firma(e):
     return [e.get("titolo", ""), tg, "" if tg else _istante(e.get("inizio")), "" if tg else _istante(e.get("fine"))]
 
 
-LUOGHI = {"CLO": "Clodio", "RGR": "Grottarossa"}   # sigle dei capolinea del totem
+LUOGHI = {"CLO": "Clodio", "RGR": "Grottarossa", "VOL": "Volpi", "CAV": "Cavour", "PLG": "Pelagosa"}   # sigle dei capolinea del totem
 
 
 def _luogo(v):
