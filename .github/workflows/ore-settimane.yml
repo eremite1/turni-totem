@@ -1,0 +1,33 @@
+name: Ore settimanali dal totem
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ore-settimane
+  cancel-in-progress: false
+
+jobs:
+  calcola:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests beautifulsoup4
+      - name: Calcola le ore per settimana (solo numeri)
+        env:
+          TOTEM_UTENTE: ${{ secrets.TOTEM_UTENTE }}
+          TOTEM_PASSWORD: ${{ secrets.TOTEM_PASSWORD }}
+        run: python ore_settimane.py
+      - name: Salva il risultato nel ramo "ore-settimane"
+        run: |
+          mkdir -p /tmp/out && cp ore_settimane.json /tmp/out/
+          git config user.name "turni-bot"; git config user.email "turni-bot@users.noreply.github.com"
+          git checkout --orphan ore-settimane && git rm -rfq . && cp /tmp/out/ore_settimane.json .
+          git add ore_settimane.json && git commit -qm "Ore settimane" && git push -fq origin ore-settimane
