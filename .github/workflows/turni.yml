@@ -59,7 +59,7 @@ jobs:
           CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           NTFY_TOPIC_COLLEGHI: ${{ secrets.NTFY_TOPIC_COLLEGHI }}
-          WATCH_MATRICOLA: ${{ secrets.WATCH_MATRICOLA }}
+          WATCH_MATRICOLA: "35491"   # collega del cambio del 30: togliere dopo il 30/12
           WATCH_DATA: "2026-12-30"
           NTFY_TOPIC_CASA: ${{ secrets.NTFY_TOPIC_CASA }}
           INTERVALLO_SECONDI: "60"
