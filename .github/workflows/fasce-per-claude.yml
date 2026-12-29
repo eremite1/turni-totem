@@ -1,0 +1,29 @@
+name: Fasce ore di impegno cifrate per Claude
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  scarica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests beautifulsoup4
+      - name: Legge il totem e cifra
+        env:
+          TOTEM_UTENTE: ${{ secrets.TOTEM_UTENTE }}
+          TOTEM_PASSWORD: ${{ secrets.TOTEM_PASSWORD }}
+        run: python fasce_per_claude.py
+      - name: Salva il file cifrato (ramo fasce-claude)
+        run: |
+          mkdir -p /tmp/out && cp fasce.bin fasce.key /tmp/out/
+          git config user.name "turni-bot"; git config user.email "turni-bot@users.noreply.github.com"
+          git checkout --orphan fasce-claude && git rm -rfq . && cp /tmp/out/* .
+          git add fasce.bin fasce.key && git commit -qm "Fasce cifrate" && git push -fq origin fasce-claude

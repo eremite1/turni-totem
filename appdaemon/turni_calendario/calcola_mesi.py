@@ -96,7 +96,11 @@ def calcola(tot, oggi=None):
     def mese(g):
         return mesi.setdefault(g[:7], {"nastri30": 0, "nastri32": 0, "nastri45": 0, "notturno_min": 0,
                                        "giorni_lavorati": 0, "str_feriale_h": 0.0, "str_festivo_h": 0.0,
-                                       "ore_effettive_min": 0, "ore_impegno_min": 0})
+                                       "ore_effettive_min": 0, "ore_impegno_min": 0,
+                                       # giorni di nastro per ore di impegno: meno di 7 h, 7-8, 8-9, 9 o piu'
+                                       "nastri_per_impegno": [0, 0, 0, 0], "giorni_nastro_per_impegno": [0, 0, 0, 0],
+                                       # giorni senza nastro (normali e frazionati brevi): meno di 5 h, 5-6, 6 o piu'
+                                       "giorni_normali_per_impegno": [0, 0, 0]})
 
     for g in sorted(set(ordinari) | set(straord)):
         giorno = date.fromisoformat(g)
@@ -120,15 +124,24 @@ def calcola(tot, oggi=None):
             m["ore_effettive_min"] += round(sum((b - a).total_seconds() for a, b in uniti) / 60)
             m["ore_impegno_min"] += round((uniti[-1][1] - uniti[0][0]).total_seconds() / 60)
             fr = sorted((t(a), t(b)) for a, b in ordinari[g])
+            n_nastri_g = 0
             for (a1, b1), (a2, b2) in zip(fr, fr[1:]):
                 sosta = (a2 - b1).total_seconds() / 60
                 if sosta >= 60:
+                    n_nastri_g += 1
                     if festivo(giorno):
                         m["nastri45"] += 1
                     elif sosta >= 120:
                         m["nastri32"] += 1
                     else:
                         m["nastri30"] += 1
+            ore_imp = (uniti[-1][1] - uniti[0][0]).total_seconds() / 3600
+            if n_nastri_g:
+                f = 0 if ore_imp < 7 else 1 if ore_imp < 8 else 2 if ore_imp < 9 else 3
+                m["nastri_per_impegno"][f] += n_nastri_g
+                m["giorni_nastro_per_impegno"][f] += 1
+            else:
+                m["giorni_normali_per_impegno"][0 if ore_imp < 5 else 1 if ore_imp < 6 else 2] += 1
         if g in straord:
             chiave = "str_festivo_h" if festivo(giorno) else "str_feriale_h"
             # righe di straordinario attaccate l'una all'altra = un solo blocco, pagato una volta
