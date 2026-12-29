@@ -17,7 +17,7 @@ def main():
     open("fasce.json", "w").write(json.dumps(rie))
     subprocess.run("openssl rand -hex 32 > k.txt && "
                    "openssl enc -aes-256-cbc -pbkdf2 -salt -in fasce.json -out fasce.bin -pass file:k.txt && "
-                   "openssl pkeyutl -encrypt -pubin -inkey chiave_claude.pem -in k.txt -out fasce.key && "
+                   "openssl pkeyutl -encrypt -pubin -inkey chiave_fasce.pem -in k.txt -out fasce.key && "
                    "rm -f k.txt fasce.json", shell=True, check=True)
     print("Fatto: mesi", len(rie["mesi"]))
 
