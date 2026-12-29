@@ -332,7 +332,7 @@ class TurniCalendario(hass.Hass):
             # e non coincide nemmeno col totem -> turno "forzato", va tenuto cosi'
             if forz is None and chiave in scritto and firma_c != scritto[chiave] and firma_c != firma_t:
                 nuovi_forzati += 1
-                if nuovi_forzati > 2:
+                if nuovi_forzati > 10:
                     self.log("Troppe modifiche 'a mano' in un giro: non e' credibile, le ignoro", level="WARNING")
                 else:
                     forz = forzati[chiave] = {"firma": firma_c, "dal": oggi.isoformat(), "avvisato": False}
