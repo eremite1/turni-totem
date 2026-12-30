@@ -461,11 +461,12 @@ def main():
     finestra_veloce = False  # codice cambiato + in gestione: login/logout martellante
     in_gestione = False      # in gestione CPS (anche prima del cambio codice)
     finestra_da = None       # quando e' iniziata la finestra "in gestione CPS"
+    calmo = False            # dopo lo sbiancamento: basta controllo serrato, solo calendario
     MAX_FINESTRA = timedelta(minutes=20)  # per quanto rifare login/logout
     ultima_pubblicazione = 0.0   # ultima volta che ho passato i turni al calendario/casa
     prossima_pubblicazione = time.time() + 30
     while datetime.now(ROMA) < fine:
-        if stop_alle and datetime.now(ROMA) >= stop_alle and not finestra_veloce:
+        if stop_alle and datetime.now(ROMA) >= stop_alle and not finestra_veloce and not calmo:
             log("Turni usciti e controllo extra finito: mi fermo")
             stato["_finito"] = oggi.isoformat()
             break
@@ -548,7 +549,7 @@ def main():
                     # Login/logout SOLO dopo la notifica di cambio codice, e solo
                     # per quel giorno: parte quando la casella (gia' cambiata) e'
                     # "in gestione CPS". Così non resta ore a lavorare a vuoto.
-                    if "INV BDROP" in ora:
+                    if "INV BDROP" in ora and not calmo:
                         in_gestione = True
                         if iso in codice_cambiato:
                             finestra_veloce = True
@@ -566,9 +567,8 @@ def main():
                     whatsapp(f"⚪ Sbiancamento – annullare\n{nome_giorno(iso)}: {tipi} ({etich})\n"
                              f"[{contesto}]\n(SIMULAZIONE: non ho annullato)")
                     sbiancati.add(iso)
+                    calmo = True   # ora tocca a te annullare: il sistema si calma
                     log(f"SBIANCAMENTO simulato {nome_giorno(iso)} ({tipi}; {etich}; {contesto})")
-                    if stop_alle is not None:
-                        stop_alle = max(stop_alle, datetime.now(ROMA) + timedelta(minutes=5))
                 # segna quando si apre/chiude la finestra "in gestione CPS"
                 if finestra_veloce and finestra_da is None:
                     finestra_da = datetime.now(ROMA)
@@ -599,7 +599,7 @@ def main():
                     pass
         # ritmo: martellante dopo il cambio codice, medio mentre e' in gestione,
         # tranquillo nel resto della giornata
-        time.sleep(4 if finestra_veloce else 30 if in_gestione else INTERVALLO_SECONDI)
+        time.sleep(300 if calmo else 4 if finestra_veloce else 30 if in_gestione else INTERVALLO_SECONDI)
 
     salva_stato(stato)
     log(f"Fine giornata: {controlli} controlli fatti")
