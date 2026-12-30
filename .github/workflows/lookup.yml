@@ -1,0 +1,40 @@
+name: Ricerca turno collega
+
+on:
+  workflow_dispatch:
+    inputs:
+      matricola:
+        description: "Matricola del collega"
+        required: true
+      data:
+        description: "Giorno (AAAA-MM-GG)"
+        required: true
+  repository_dispatch:
+    types: [lookup]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lookup
+  cancel-in-progress: false
+
+jobs:
+  cerca:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installa librerie
+        run: pip install requests beautifulsoup4
+      - name: Cerca il turno
+        env:
+          TOTEM_UTENTE: ${{ secrets.TOTEM_UTENTE }}
+          TOTEM_PASSWORD: ${{ secrets.TOTEM_PASSWORD }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          LOOKUP_MATRICOLA: ${{ github.event.inputs.matricola || github.event.client_payload.matricola }}
+          LOOKUP_DATA: ${{ github.event.inputs.data || github.event.client_payload.data }}
+        run: python lookup.py
