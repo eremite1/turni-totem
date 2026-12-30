@@ -366,6 +366,8 @@ class TurniCalendario(hass.Hass):
         # eventi del totem che non servono piu' (es. una frazione sparita) + vecchi eventi senza chiave
         # (un evento forzato a mano non si cancella)
         for e in [x for x in per_chiave.values() if x.get("chiave") not in forzati] + vecchi:
+            if "forzato" in (e.get("descrizione") or e.get("description") or "").lower():
+                continue   # frazione aggiunta a mano per un cambio forzato: non si cancella
             del_n += 1
             if not self.prova:
                 self.ponte(azione="elimina", calendario=CALENDARIO, id=e["id"])
