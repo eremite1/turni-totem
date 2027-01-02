@@ -457,6 +457,7 @@ def main():
     base_stati = None       # stati iniziali, per non allarmare su violazioni vecchie
     ultimi_stati = {}       # ultimo stato visto per giorno (per loggare le transizioni)
     sbiancati = set()       # giorni per cui ho gia' mandato lo sbiancamento
+    esiti_ok = set()        # giorni per cui ho gia' notificato "accettata"
     codice_cambiato = set()  # giorni il cui CODICE turno e' cambiato in questa sessione
     finestra_veloce = False  # codice cambiato + in gestione: login/logout martellante
     in_gestione = False      # in gestione CPS (anche prima del cambio codice)
@@ -553,22 +554,28 @@ def main():
                         in_gestione = True
                         if iso in codice_cambiato:
                             finestra_veloce = True
+                    gia_notificato = iso in sbiancati or iso in esiti_ok
                     # stati per cui il totem accende il pulsante Annulla
                     nuovi = {"Violazione", "Respinta"} & ora - base_stati.get(iso, set())
-                    if not nuovi or iso in sbiancati:
-                        continue
-                    # SIMULAZIONE: segnalo ogni caso annullabile, indicando se il
-                    # codice del turno era cambiato o no. La regola definitiva su
-                    # QUANDO annullare la fisseremo guardando i casi veri.
-                    tipi = ", ".join(sorted({SEQ_TIPO.get(seq, f"tipo {seq}")
-                                             for seq, s in righe if s in nuovi}))
-                    etich = " e ".join(sorted(nuovi))
-                    contesto = "codice CAMBIATO" if iso in codice_cambiato else "codice invariato"
-                    whatsapp(f"⚪ Sbiancamento – annullare\n{nome_giorno(iso)}: {tipi} ({etich})\n"
-                             f"[{contesto}]\n(SIMULAZIONE: non ho annullato)")
-                    sbiancati.add(iso)
-                    calmo = True   # ora tocca a te annullare: il sistema si calma
-                    log(f"SBIANCAMENTO simulato {nome_giorno(iso)} ({tipi}; {etich}; {contesto})")
+                    if nuovi and not gia_notificato:
+                        tipi = ", ".join(sorted({SEQ_TIPO.get(seq, f"tipo {seq}")
+                                                 for seq, s in righe if s in nuovi}))
+                        etich = " e ".join(sorted(nuovi))
+                        contesto = "codice CAMBIATO" if iso in codice_cambiato else "codice invariato"
+                        whatsapp(f"⚪ Sbiancamento – annullare\n{nome_giorno(iso)}: {tipi} ({etich})\n"
+                                 f"[{contesto}]\n(SIMULAZIONE: non ho annullato)")
+                        sbiancati.add(iso)
+                        calmo = True   # ora tocca a te annullare: il sistema si calma
+                        log(f"SBIANCAMENTO simulato {nome_giorno(iso)} ({tipi}; {etich}; {contesto})")
+                    # esito opposto: la richiesta e' stata ACCETTATA
+                    accettati = {"Accettata", "AccettataG", "Concordata"} & ora - base_stati.get(iso, set())
+                    if accettati and iso in codice_cambiato and not gia_notificato and not nuovi:
+                        cod = (letti or {}).get(iso, {}).get("testo", "")
+                        whatsapp(f"✅ {nome_giorno(iso)}: richiesta accettata, turno aggiornato:\n"
+                                 f"{cod or '(vedi totem)'}")
+                        esiti_ok.add(iso)
+                        calmo = True
+                        log(f"Esito ACCETTATA {nome_giorno(iso)}")
                 # segna quando si apre/chiude la finestra "in gestione CPS"
                 if finestra_veloce and finestra_da is None:
                     finestra_da = datetime.now(ROMA)
